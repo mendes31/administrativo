@@ -92,7 +92,8 @@ class MatrixByUser
         // Garante materialização dos vínculos obrigatórios por cargo na tabela adms_training_users
         // antes de montar a listagem da matriz por colaborador.
         $syncOk = $this->trainingUsersRepo->syncMandatoryCargoLinksForAllActiveUsers(
-            !empty($filters['treinamento']) ? (int)$filters['treinamento'] : null
+            !empty($filters['treinamento']) ? (int)$filters['treinamento'] : null,
+            0
         );
         if (!$syncOk) {
             \App\adms\Helpers\GenerateLog::generateLog(

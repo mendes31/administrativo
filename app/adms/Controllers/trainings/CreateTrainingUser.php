@@ -37,7 +37,13 @@ class CreateTrainingUser
         $userIds = $_POST['user_ids'] ?? [];
         if ($trainingId && !empty($userIds)) {
             $repo = new TrainingUsersRepository();
-            $repo->vincularUsuariosTreinamento($trainingId, $userIds);
+            try {
+                $repo->vincularUsuariosTreinamento($trainingId, $userIds);
+            } catch (\Throwable $e) {
+                $_SESSION['msg'] = '<div class="alert alert-danger">Não foi possível vincular. O que não entrou na trilha não foi gravado.</div>';
+                header('Location: ' . $_SERVER['HTTP_REFERER']);
+                exit;
+            }
             $_SESSION['msg'] = '<div class="alert alert-success">Colaboradores vinculados com sucesso!</div>';
             header('Location: ' . $_ENV['URL_ADM'] . 'list-trainings');
             exit;

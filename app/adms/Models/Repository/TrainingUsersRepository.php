@@ -72,18 +72,61 @@ class TrainingUsersRepository extends DbConnection
             return 0;
         }
 
+        $sqlAntes = 'SELECT id, adms_user_id, adms_training_id, status, tipo_vinculo, motivo,
+                            data_limite_primeiro_treinamento,
+                            DATE_ADD(DATE(created_at), INTERVAL :prazo DAY) AS novo_prazo
+                     FROM adms_training_users
+                     WHERE adms_training_id = :training_id
+                       AND status <> :status_concluido';
+        $stmtAntes = $this->getConnection()->prepare($sqlAntes);
+        $stmtAntes->bindValue(':prazo', $prazoDias, PDO::PARAM_INT);
+        $stmtAntes->bindValue(':training_id', $trainingId, PDO::PARAM_INT);
+        $stmtAntes->bindValue(':status_concluido', 'concluido', PDO::PARAM_STR);
+        $stmtAntes->execute();
+        $linhas = $stmtAntes->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
         $sql = 'UPDATE adms_training_users tu
                 SET tu.data_limite_primeiro_treinamento = DATE_ADD(DATE(tu.created_at), INTERVAL :prazo DAY),
                     tu.updated_at = NOW()
                 WHERE tu.adms_training_id = :training_id
                   AND tu.status <> :status_concluido';
-        $stmt = $this->getConnection()->prepare($sql);
-        $stmt->bindValue(':prazo', $prazoDias, PDO::PARAM_INT);
-        $stmt->bindValue(':training_id', $trainingId, PDO::PARAM_INT);
-        $stmt->bindValue(':status_concluido', 'concluido', PDO::PARAM_STR);
-        $stmt->execute();
+        $conn = $this->getConnection();
+        $transacaoPropria = !$conn->inTransaction();
+        if ($transacaoPropria) {
+            $conn->beginTransaction();
+        }
+        try {
+            $stmt = $conn->prepare($sql);
+            $stmt->bindValue(':prazo', $prazoDias, PDO::PARAM_INT);
+            $stmt->bindValue(':training_id', $trainingId, PDO::PARAM_INT);
+            $stmt->bindValue(':status_concluido', 'concluido', PDO::PARAM_STR);
+            $stmt->execute();
 
-        return $stmt->rowCount();
+            $mudancas = [];
+            foreach ($linhas as $linha) {
+                $antes = (string) ($linha['data_limite_primeiro_treinamento'] ?? '');
+                $depois = (string) ($linha['novo_prazo'] ?? '');
+                if (!\App\adms\Models\Services\LogAlteracaoService::valoresDiferem($antes, $depois)) {
+                    continue;
+                }
+                $mudancas[] = sprintf('vínculo %d: prazo %s → %s', (int) $linha['id'], $antes !== '' ? $antes : 'sem prazo', $depois);
+                $registro = $linha;
+                unset($registro['novo_prazo']);
+                $novo = $registro;
+                $novo['data_limite_primeiro_treinamento'] = $depois;
+                $this->registrarTrilhaVinculo('UPDATE', (int) $linha['id'], $registro, $novo);
+            }
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->commit();
+            }
+        } catch (\Throwable $e) {
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->rollBack();
+            }
+            throw $e;
+        }
+
+        return count($mudancas);
     }
 
     /**
@@ -108,6 +151,56 @@ class TrainingUsersRepository extends DbConnection
         $base = $linkDate ? new \DateTime($linkDate) : new \DateTime();
 
         return $base->modify("+{$prazoDias} days")->format('Y-m-d');
+    }
+
+    private function autorDaTrilha(?int $autorId): int
+    {
+        if ($autorId !== null) {
+            return $autorId;
+        }
+
+        return (int) ($_SESSION['user_id'] ?? 0);
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function camposVinculo(array $row): array
+    {
+        $chaves = [
+            'id', 'adms_user_id', 'adms_training_id', 'status', 'tipo_vinculo', 'motivo',
+            'data_limite_primeiro_treinamento', 'data_realizacao', 'data_agendada', 'nota', 'observacoes',
+        ];
+        $saida = [];
+        foreach ($chaves as $chave) {
+            if (array_key_exists($chave, $row)) {
+                $saida[$chave] = $row[$chave];
+            }
+        }
+
+        return $saida;
+    }
+
+    /**
+     * @param array<string, mixed> $antes
+     * @param array<string, mixed> $depois
+     */
+    private function registrarTrilhaVinculo(string $tipo, int $objetoId, array $antes, array $depois, ?int $autorId = null): void
+    {
+        $antes = $this->camposVinculo($antes);
+        $depois = $this->camposVinculo($depois);
+        if (strtoupper($tipo) === 'UPDATE' && !\App\adms\Models\Services\LogAlteracaoService::valoresDiferem($antes, $depois)) {
+            return;
+        }
+        \App\adms\Models\Services\LogAlteracaoService::registrarAlteracao(
+            'adms_training_users',
+            $objetoId,
+            $this->autorDaTrilha($autorId),
+            $tipo,
+            $antes,
+            $depois
+        );
     }
 
     /**
@@ -199,7 +292,8 @@ class TrainingUsersRepository extends DbConnection
         string $status = 'dentro_do_prazo',
         string $tipoVinculo = 'individual',
         ?string $dataLimiteManual = null,
-        string $motivo = 'primeiro'
+        string $motivo = 'primeiro',
+        ?int $autorId = null
     ): void
     {
         try {
@@ -258,10 +352,17 @@ class TrainingUsersRepository extends DbConnection
                 return;
             }
 
+            $conn = $this->getConnection();
+            $transacaoPropria = !$conn->inTransaction();
+            if ($transacaoPropria) {
+                $conn->beginTransaction();
+            }
+
             if (!empty($ativos)) {
                 // Priorizar registro concluído para não perder histórico na sincronização por cargo.
                 $keeperId = $concluidoId ?? $latestSameTypeId ?? $latestAnyId;
                 $keeperIsConcluido = $concluidoId !== null;
+                $antesKeeper = $this->getById((int) $keeperId) ?? [];
 
                 if ($keeperIsConcluido) {
                     // Apenas ajustar tipo de vínculo quando necessário; nunca reabrir treinamento concluído.
@@ -312,16 +413,35 @@ class TrainingUsersRepository extends DbConnection
                     $stmtUpdate->execute();
                 }
 
+                $depoisKeeper = $this->getById((int) $keeperId) ?? [];
+                $this->registrarTrilhaVinculo('UPDATE', (int) $keeperId, $antesKeeper, $depoisKeeper, $autorId);
+
                 $this->backupRowsForDedupeByUserTraining($userId, $trainingId, (int)$keeperId);
+                $sqlExtras = 'SELECT * FROM adms_training_users
+                              WHERE adms_user_id = :user_id
+                                AND adms_training_id = :training_id
+                                AND id <> :id';
+                $stmtExtras = $conn->prepare($sqlExtras);
+                $stmtExtras->bindValue(':user_id', $userId, PDO::PARAM_INT);
+                $stmtExtras->bindValue(':training_id', $trainingId, PDO::PARAM_INT);
+                $stmtExtras->bindValue(':id', $keeperId, PDO::PARAM_INT);
+                $stmtExtras->execute();
+                $extras = $stmtExtras->fetchAll(PDO::FETCH_ASSOC) ?: [];
                 $sqlDeleteExtras = "DELETE FROM adms_training_users
                                     WHERE adms_user_id = :user_id
                                       AND adms_training_id = :training_id
                                       AND id <> :id";
-                $stmtDeleteExtras = $this->getConnection()->prepare($sqlDeleteExtras);
+                $stmtDeleteExtras = $conn->prepare($sqlDeleteExtras);
                 $stmtDeleteExtras->bindValue(':user_id', $userId, PDO::PARAM_INT);
                 $stmtDeleteExtras->bindValue(':training_id', $trainingId, PDO::PARAM_INT);
                 $stmtDeleteExtras->bindValue(':id', $keeperId, PDO::PARAM_INT);
                 $stmtDeleteExtras->execute();
+                foreach ($extras as $extra) {
+                    $this->registrarTrilhaVinculo('DELETE', (int) ($extra['id'] ?? 0), $extra, [], $autorId);
+                }
+                if ($transacaoPropria && $conn->inTransaction()) {
+                    $conn->commit();
+                }
                 return;
             }
 
@@ -337,18 +457,33 @@ class TrainingUsersRepository extends DbConnection
             $stmtInsert->bindValue(':motivo', $motivo, PDO::PARAM_STR);
             $stmtInsert->bindValue(':data_limite', $dataLimite, PDO::PARAM_STR);
             $stmtInsert->execute();
+            $novoId = (int) $conn->lastInsertId();
+            $depois = $novoId > 0 ? ($this->getById($novoId) ?? []) : [];
+            $this->registrarTrilhaVinculo('INSERT', $novoId, [], $depois, $autorId);
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->commit();
+            }
         } catch (Exception $e) {
+            if (isset($transacaoPropria, $conn) && $transacaoPropria && $conn->inTransaction()) {
+                $conn->rollBack();
+            }
             GenerateLog::generateLog("error", "Vínculo de treinamento não salvo.", [
                 'user_id' => $userId,
                 'training_id' => $trainingId,
                 'error' => $e->getMessage()
             ]);
+            throw $e;
         }
     }
 
     public function deleteByUserAndNotInTrainings(int $userId, array $trainingIds): void
     {
+        $conn = $this->getConnection();
+        $transacaoPropria = !$conn->inTransaction();
         try {
+            if ($transacaoPropria) {
+                $conn->beginTransaction();
+            }
             // Captura os dados antigos antes da exclusão
             $dadosAntes = $this->getByUser($userId);
             
@@ -369,24 +504,28 @@ class TrainingUsersRepository extends DbConnection
             }
             
             // Log de exclusão em lote
-            if (!empty($dadosAntes)) {
-                foreach ($dadosAntes as $vinculo) {
-                    \App\adms\Models\Services\LogAlteracaoService::registrarAlteracao(
-                        'adms_training_users',
-                        $userId,
-                        $_SESSION['user_id'] ?? 0,
-                        'delete',
-                        $vinculo,
-                        []
-                    );
+            $mantidos = array_map('intval', $trainingIds);
+            foreach ($dadosAntes as $vinculo) {
+                $treinamentoId = (int) ($vinculo['adms_training_id'] ?? 0);
+                if ($mantidos !== [] && in_array($treinamentoId, $mantidos, true)) {
+                    continue;
                 }
+                $objetoId = (int) ($vinculo['id'] ?? 0);
+                $this->registrarTrilhaVinculo('DELETE', $objetoId > 0 ? $objetoId : $userId, $vinculo, []);
+            }
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->commit();
             }
         } catch (Exception $e) {
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->rollBack();
+            }
             GenerateLog::generateLog("error", "Vínculos de treinamento não excluídos.", [
                 'user_id' => $userId,
                 'training_ids' => $trainingIds,
                 'error' => $e->getMessage()
             ]);
+            throw $e;
         }
     }
 
@@ -777,7 +916,7 @@ class TrainingUsersRepository extends DbConnection
     /**
      * Atualiza o status dinâmico de todos os treinamentos
      */
-    public function updateDynamicStatuses(): int
+    public function updateDynamicStatuses(string $contexto = 'Recálculo dos prazos pelo calendário.', int $usuarioId = 0): int
     {
         // Seleciona todos os vínculos com informações do treinamento,
         // incluindo prazo_treinamento para cálculo de "próximo do vencimento"
@@ -787,9 +926,12 @@ class TrainingUsersRepository extends DbConnection
                     t.reciclagem,
                     t.reciclagem_periodo,
                     t.prazo_treinamento,
+                    t.nome AS training_nome,
+                    u.name AS user_nome,
                     ta_last.data_realizacao as data_realizacao_ultima
                 FROM adms_training_users tu
                 INNER JOIN adms_trainings t ON t.id = tu.adms_training_id
+                LEFT JOIN adms_users u ON u.id = tu.adms_user_id
                 LEFT JOIN (
                     SELECT 
                         ta1.adms_user_id,
@@ -815,43 +957,75 @@ class TrainingUsersRepository extends DbConnection
         $trainings = $stmt->fetchAll(PDO::FETCH_ASSOC);
         
         $updated = 0;
+        $mudancas = [];
         foreach ($trainings as $training) {
-            // Usar data_realizacao da última aplicação se disponível, senão usar da tu
             $training['data_realizacao'] = $training['data_realizacao_ultima'] ?? $training['data_realizacao'] ?? null;
-            
+
+            $statusAntes = (string) ($training['status'] ?? 'pendente');
             $newStatus = $this->calculateStatus($training);
-            if ($newStatus !== ($training['status'] ?? 'pendente')) {
-                $this->updateStatus($training['adms_user_id'], $training['adms_training_id'], $newStatus);
+            if ($newStatus === $statusAntes || $statusAntes === 'concluido') {
+                continue;
+            }
+            // A rotina só acompanha a passagem do prazo. Conclusão e agendamento
+            // ficam no registro de quem aplicou ou alterou o vínculo.
+            $statusDePrazo = ['dentro_do_prazo', 'proximo_vencimento', 'vencido'];
+            $abertos = ['dentro_do_prazo', 'em_dia', 'proximo_vencimento', 'vencido', 'pendente', 'agendado'];
+            if (!in_array($newStatus, $statusDePrazo, true) || !in_array($statusAntes, $abertos, true)) {
+                continue;
+            }
+            if ($this->updateStatus((int) $training['adms_user_id'], (int) $training['adms_training_id'], $newStatus, false)) {
                 $updated++;
+                $mudancas[] = sprintf(
+                    'vínculo %d, %s, %s: %s → %s',
+                    (int) ($training['id'] ?? 0),
+                    trim((string) ($training['user_nome'] ?? '')) !== '' ? $training['user_nome'] : ('colaborador ' . (int) $training['adms_user_id']),
+                    trim((string) ($training['training_nome'] ?? '')) !== '' ? $training['training_nome'] : ('treinamento ' . (int) $training['adms_training_id']),
+                    $statusAntes,
+                    $newStatus
+                );
             }
         }
-        
+
+        if ($mudancas !== []) {
+            \App\adms\Models\Services\LogAlteracaoService::registrarAlteracao(
+                'adms_training_users',
+                0,
+                $usuarioId,
+                'RECALCULO',
+                [],
+                [
+                    'observacao' => $contexto,
+                    'vinculos_alterados' => (string) count($mudancas),
+                    'mudancas' => implode("\n", $mudancas),
+                ]
+            );
+        }
+
         return $updated;
     }
 
     /**
      * Atualiza o status de um treinamento específico
      */
-    public function updateStatus(int $userId, int $trainingId, string $status): bool
+    public function updateStatus(int $userId, int $trainingId, string $status, bool $registrarTrilha = true): bool
     {
         try {
-            // Captura os dados antigos antes da alteração
             $dadosAntes = $this->getByUserAndTraining($userId, $trainingId);
-            
+
             $sql = 'UPDATE adms_training_users SET status = :status, updated_at = NOW() WHERE adms_user_id = :user_id AND adms_training_id = :training_id';
             $stmt = $this->getConnection()->prepare($sql);
             $stmt->bindValue(':status', $status, PDO::PARAM_STR);
             $stmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
             $stmt->bindValue(':training_id', $trainingId, PDO::PARAM_INT);
             $result = $stmt->execute();
-            
-            // Se atualização bem-sucedida, registra o log de alteração
-            if ($result && $dadosAntes) {
+
+            if ($registrarTrilha && $result && $dadosAntes) {
                 $dadosDepois = array_merge($dadosAntes, ['status' => $status]);
+                $objetoId = (int) ($dadosAntes['id'] ?? 0);
                 \App\adms\Models\Services\LogAlteracaoService::registrarAlteracao(
                     'adms_training_users',
-                    $userId,
-                    $_SESSION['user_id'] ?? 0,
+                    $objetoId > 0 ? $objetoId : $userId,
+                    (int) ($_SESSION['user_id'] ?? 0),
                     'update',
                     $dadosAntes,
                     $dadosDepois
@@ -906,39 +1080,64 @@ class TrainingUsersRepository extends DbConnection
         $stmtActive->bindValue(':training_id', $trainingId, PDO::PARAM_INT);
         $stmtActive->execute();
         $activeId = (int)($stmtActive->fetchColumn() ?? 0);
-
-        if ($activeId > 0) {
-            $sqlUpdate = 'UPDATE adms_training_users
-                          SET data_realizacao = :data_realizacao,
-                              data_agendada = :data_agendada,
-                              nota = :nota,
-                              observacoes = :observacoes,
-                              status = :status,
-                              updated_at = NOW()
-                          WHERE id = :id';
-            $stmtUpdate = $this->getConnection()->prepare($sqlUpdate);
-            $stmtUpdate->bindValue(':data_realizacao', $data['data_realizacao'] ?? null, PDO::PARAM_STR);
-            $stmtUpdate->bindValue(':data_agendada', $data['data_agendada'] ?? null, PDO::PARAM_STR);
-            $stmtUpdate->bindValue(':nota', $data['nota'] ?? null, PDO::PARAM_STR);
-            $stmtUpdate->bindValue(':observacoes', $data['observacoes'] ?? null, PDO::PARAM_STR);
-            $stmtUpdate->bindValue(':status', $data['status'], PDO::PARAM_STR);
-            $stmtUpdate->bindValue(':id', $activeId, PDO::PARAM_INT);
-            return $stmtUpdate->execute();
+        $conn = $this->getConnection();
+        $transacaoPropria = !$conn->inTransaction();
+        if ($transacaoPropria) {
+            $conn->beginTransaction();
         }
 
-        // Sem vínculo ativo, cria um novo.
-        $sqlInsert = 'INSERT INTO adms_training_users
-                      (adms_user_id, adms_training_id, data_realizacao, data_agendada, nota, observacoes, status, created_at, updated_at)
-                      VALUES (:user_id, :training_id, :data_realizacao, :data_agendada, :nota, :observacoes, :status, NOW(), NOW())';
-        $stmtInsert = $this->getConnection()->prepare($sqlInsert);
-        $stmtInsert->bindValue(':user_id', $userId, PDO::PARAM_INT);
-        $stmtInsert->bindValue(':training_id', $trainingId, PDO::PARAM_INT);
-        $stmtInsert->bindValue(':data_realizacao', $data['data_realizacao'] ?? null, PDO::PARAM_STR);
-        $stmtInsert->bindValue(':data_agendada', $data['data_agendada'] ?? null, PDO::PARAM_STR);
-        $stmtInsert->bindValue(':nota', $data['nota'] ?? null, PDO::PARAM_STR);
-        $stmtInsert->bindValue(':observacoes', $data['observacoes'] ?? null, PDO::PARAM_STR);
-        $stmtInsert->bindValue(':status', $data['status'], PDO::PARAM_STR);
-        return $stmtInsert->execute();
+        try {
+            if ($activeId > 0) {
+                $antes = $this->getById($activeId) ?? [];
+                $sqlUpdate = 'UPDATE adms_training_users
+                              SET data_realizacao = :data_realizacao,
+                                  data_agendada = :data_agendada,
+                                  nota = :nota,
+                                  observacoes = :observacoes,
+                                  status = :status,
+                                  updated_at = NOW()
+                              WHERE id = :id';
+                $stmtUpdate = $conn->prepare($sqlUpdate);
+                $stmtUpdate->bindValue(':data_realizacao', $data['data_realizacao'] ?? null, PDO::PARAM_STR);
+                $stmtUpdate->bindValue(':data_agendada', $data['data_agendada'] ?? null, PDO::PARAM_STR);
+                $stmtUpdate->bindValue(':nota', $data['nota'] ?? null, PDO::PARAM_STR);
+                $stmtUpdate->bindValue(':observacoes', $data['observacoes'] ?? null, PDO::PARAM_STR);
+                $stmtUpdate->bindValue(':status', $data['status'], PDO::PARAM_STR);
+                $stmtUpdate->bindValue(':id', $activeId, PDO::PARAM_INT);
+                $ok = $stmtUpdate->execute();
+                $depois = $this->getById($activeId) ?? [];
+                $this->registrarTrilhaVinculo('UPDATE', $activeId, $antes, $depois);
+                if ($transacaoPropria && $conn->inTransaction()) {
+                    $conn->commit();
+                }
+                return $ok;
+            }
+
+            $sqlInsert = 'INSERT INTO adms_training_users
+                          (adms_user_id, adms_training_id, data_realizacao, data_agendada, nota, observacoes, status, created_at, updated_at)
+                          VALUES (:user_id, :training_id, :data_realizacao, :data_agendada, :nota, :observacoes, :status, NOW(), NOW())';
+            $stmtInsert = $conn->prepare($sqlInsert);
+            $stmtInsert->bindValue(':user_id', $userId, PDO::PARAM_INT);
+            $stmtInsert->bindValue(':training_id', $trainingId, PDO::PARAM_INT);
+            $stmtInsert->bindValue(':data_realizacao', $data['data_realizacao'] ?? null, PDO::PARAM_STR);
+            $stmtInsert->bindValue(':data_agendada', $data['data_agendada'] ?? null, PDO::PARAM_STR);
+            $stmtInsert->bindValue(':nota', $data['nota'] ?? null, PDO::PARAM_STR);
+            $stmtInsert->bindValue(':observacoes', $data['observacoes'] ?? null, PDO::PARAM_STR);
+            $stmtInsert->bindValue(':status', $data['status'], PDO::PARAM_STR);
+            $ok = $stmtInsert->execute();
+            $novoId = (int) $conn->lastInsertId();
+            $depois = $novoId > 0 ? ($this->getById($novoId) ?? []) : [];
+            $this->registrarTrilhaVinculo('INSERT', $novoId, [], $depois);
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->commit();
+            }
+            return $ok;
+        } catch (\Throwable $e) {
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->rollBack();
+            }
+            throw $e;
+        }
     }
 
     /**
@@ -970,7 +1169,7 @@ class TrainingUsersRepository extends DbConnection
     /**
      * Sincroniza vínculos obrigatórios para um usuário baseado no cargo
      */
-    public function syncUserTrainingLinks(int $userId, int $positionId): bool
+    public function syncUserTrainingLinks(int $userId, int $positionId, ?int $autorId = null): bool
     {
         try {
             // Buscar treinamentos obrigatórios para o cargo
@@ -984,17 +1183,17 @@ class TrainingUsersRepository extends DbConnection
             if (empty($requiredTrainings)) {
                 // Se não há treinamentos obrigatórios, remove apenas vínculos ativos de cargo
                 // (não apagar históricos concluídos nem vínculos individuais).
-                $this->deleteActiveCargoLinksByUserAndNotInTrainings($userId, []);
+                $this->deleteActiveCargoLinksByUserAndNotInTrainings($userId, [], $autorId);
                 return true;
             }
             
             // Criar vínculos para treinamentos obrigatórios que não existem
             foreach ($requiredTrainings as $trainingId) {
-                $this->insertOrUpdate($userId, $trainingId, 'dentro_do_prazo', 'cargo');
+                $this->insertOrUpdate($userId, (int) $trainingId, 'dentro_do_prazo', 'cargo', null, 'primeiro', $autorId);
             }
             
             // Remover apenas vínculos ativos de cargo que não são mais obrigatórios
-            $this->deleteActiveCargoLinksByUserAndNotInTrainings($userId, $requiredTrainings);
+            $this->deleteActiveCargoLinksByUserAndNotInTrainings($userId, $requiredTrainings, $autorId);
 
             // Hardening: manter apenas 1 vínculo por usuário+treinamento para o usuário informado.
             $this->backupRowsForGlobalDedupe(null);
@@ -1031,9 +1230,14 @@ class TrainingUsersRepository extends DbConnection
      * - Converte vínculo ativo individual -> cargo quando o cargo é obrigatório.
      * - Insere vínculo ativo cargo quando não existe vínculo ativo para o par usuário+treinamento.
      */
-    public function syncMandatoryCargoLinksForAllActiveUsers(?int $trainingId = null): bool
+    public function syncMandatoryCargoLinksForAllActiveUsers(?int $trainingId = null, ?int $autorId = null): bool
     {
+        $conn = $this->getConnection();
+        $transacaoPropria = !$conn->inTransaction();
         try {
+            if ($transacaoPropria) {
+                $conn->beginTransaction();
+            }
             $trainingFilterUpdate = '';
             $trainingFilterInsert = '';
             $paramsUpdate = [];
@@ -1047,6 +1251,27 @@ class TrainingUsersRepository extends DbConnection
             }
 
             // 1) Se o cargo passou a ser obrigatório, vínculo ativo deve ser por cargo.
+            $sqlConvertAntes = "SELECT tu.id, tu.adms_user_id, tu.adms_training_id, tu.status, tu.tipo_vinculo, tu.motivo, tu.data_limite_primeiro_treinamento
+                                FROM adms_training_users tu
+                                INNER JOIN adms_users u
+                                        ON u.id = tu.adms_user_id
+                                       AND u.status = 'Ativo'
+                                INNER JOIN adms_training_positions tp
+                                        ON tp.adms_training_id = tu.adms_training_id
+                                       AND tp.adms_position_id = u.user_position_id
+                                       AND tp.obrigatorio = 1
+                                INNER JOIN adms_trainings t
+                                        ON t.id = tu.adms_training_id
+                                       AND t.ativo = 1
+                                WHERE tu.status != 'concluido'
+                                  AND tu.tipo_vinculo = 'individual'{$trainingFilterUpdate}";
+            $stmtConvertAntes = $conn->prepare($sqlConvertAntes);
+            foreach ($paramsUpdate as $key => $value) {
+                $stmtConvertAntes->bindValue($key, $value, PDO::PARAM_INT);
+            }
+            $stmtConvertAntes->execute();
+            $convertidos = $stmtConvertAntes->fetchAll(PDO::FETCH_ASSOC) ?: [];
+
             $sqlConvert = "UPDATE adms_training_users tu
                            INNER JOIN adms_users u
                                    ON u.id = tu.adms_user_id
@@ -1068,6 +1293,32 @@ class TrainingUsersRepository extends DbConnection
                 $stmtConvert->bindValue($key, $value, PDO::PARAM_INT);
             }
             $stmtConvert->execute();
+            foreach ($convertidos as $convertido) {
+                $depois = $convertido;
+                $depois['tipo_vinculo'] = 'cargo';
+                $depois['motivo'] = 'sincronizacao_cargo';
+                $this->registrarTrilhaVinculo('UPDATE', (int) $convertido['id'], $convertido, $depois, $autorId);
+            }
+
+            $sqlPrevistos = "SELECT u.id AS user_id, tp.adms_training_id AS training_id
+                             FROM adms_training_positions tp
+                             INNER JOIN adms_users u
+                                     ON u.user_position_id = tp.adms_position_id
+                                    AND u.status = 'Ativo'
+                             INNER JOIN adms_trainings t
+                                     ON t.id = tp.adms_training_id
+                                    AND t.ativo = 1
+                             LEFT JOIN adms_training_users tu_any
+                                   ON tu_any.adms_user_id = u.id
+                                  AND tu_any.adms_training_id = tp.adms_training_id
+                             WHERE tp.obrigatorio = 1
+                               AND tu_any.id IS NULL{$trainingFilterInsert}";
+            $stmtPrevistos = $conn->prepare($sqlPrevistos);
+            foreach ($paramsInsert as $key => $value) {
+                $stmtPrevistos->bindValue($key, $value, PDO::PARAM_INT);
+            }
+            $stmtPrevistos->execute();
+            $previstos = $stmtPrevistos->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
             // 2) Inserir vínculos por cargo quando não existe nenhum vínculo para o par usuário+treinamento.
             $sqlInsertMissing = "INSERT INTO adms_training_users
@@ -1098,6 +1349,12 @@ class TrainingUsersRepository extends DbConnection
                 $stmtInsert->bindValue($key, $value, PDO::PARAM_INT);
             }
             $stmtInsert->execute();
+            foreach ($previstos as $previsto) {
+                $criado = $this->getByUserAndTraining((int) $previsto['user_id'], (int) $previsto['training_id']);
+                if ($criado) {
+                    $this->registrarTrilhaVinculo('INSERT', (int) $criado['id'], [], $criado, $autorId);
+                }
+            }
 
             // 3) Fallback determinístico:
             // caso algum par usuário+treinamento obrigatório ainda fique sem vínculo,
@@ -1133,7 +1390,8 @@ class TrainingUsersRepository extends DbConnection
                     'dentro_do_prazo',
                     'cargo',
                     null,
-                    'sincronizacao'
+                    'sincronizacao',
+                    $autorId
                 );
             }
 
@@ -1143,6 +1401,29 @@ class TrainingUsersRepository extends DbConnection
                 $dedupeTrainingFilter = ' AND d.adms_training_id = :training_id_filter';
             }
             $this->backupRowsForGlobalDedupe($trainingId);
+            $sqlDedupeAntes = "SELECT tu.*
+                          FROM adms_training_users tu
+                          INNER JOIN (
+                              SELECT
+                                  adms_user_id,
+                                  adms_training_id,
+                                  COALESCE(
+                                      MAX(CASE WHEN status <> 'concluido' THEN id END),
+                                      MAX(id)
+                                  ) AS keep_id
+                              FROM adms_training_users
+                              GROUP BY adms_user_id, adms_training_id
+                              HAVING COUNT(*) > 1
+                          ) d
+                                  ON d.adms_user_id = tu.adms_user_id
+                                 AND d.adms_training_id = tu.adms_training_id
+                          WHERE tu.id <> d.keep_id{$dedupeTrainingFilter}";
+            $stmtDedupeAntes = $conn->prepare($sqlDedupeAntes);
+            if ($trainingId !== null) {
+                $stmtDedupeAntes->bindValue(':training_id_filter', $trainingId, PDO::PARAM_INT);
+            }
+            $stmtDedupeAntes->execute();
+            $removidos = $stmtDedupeAntes->fetchAll(PDO::FETCH_ASSOC) ?: [];
             $sqlDedupe = "DELETE tu
                           FROM adms_training_users tu
                           INNER JOIN (
@@ -1165,9 +1446,18 @@ class TrainingUsersRepository extends DbConnection
                 $stmtDedupe->bindValue(':training_id_filter', $trainingId, PDO::PARAM_INT);
             }
             $stmtDedupe->execute();
+            foreach ($removidos as $removido) {
+                $this->registrarTrilhaVinculo('DELETE', (int) ($removido['id'] ?? 0), $removido, [], $autorId);
+            }
 
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->commit();
+            }
             return true;
         } catch (Exception $e) {
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->rollBack();
+            }
             GenerateLog::generateLog("error", "Falha na sincronização global de vínculos por cargo.", [
                 'training_id' => $trainingId,
                 'error' => $e->getMessage()
@@ -1180,38 +1470,52 @@ class TrainingUsersRepository extends DbConnection
      * Remove apenas vínculos ATIVOS por CARGO que não estejam na lista informada.
      * Preserva históricos concluídos e vínculos individuais do colaborador.
      */
-    public function deleteActiveCargoLinksByUserAndNotInTrainings(int $userId, array $trainingIds): void
+    public function deleteActiveCargoLinksByUserAndNotInTrainings(int $userId, array $trainingIds, ?int $autorId = null): void
     {
+        $conn = $this->getConnection();
+        $transacaoPropria = !$conn->inTransaction();
         try {
-            if (empty($trainingIds)) {
-                $sql = "DELETE FROM adms_training_users
-                        WHERE adms_user_id = ?
-                          AND tipo_vinculo = 'cargo'
-                          AND status != 'concluido'";
-                $stmt = $this->getConnection()->prepare($sql);
-                $stmt->bindValue(1, $userId, PDO::PARAM_INT);
-                $stmt->execute();
-                return;
+            if ($transacaoPropria) {
+                $conn->beginTransaction();
             }
+            $sqlLista = "SELECT * FROM adms_training_users
+                         WHERE adms_user_id = ?
+                           AND tipo_vinculo = 'cargo'
+                           AND status != 'concluido'";
+            $params = [$userId];
+            if ($trainingIds !== []) {
+                $in = implode(',', array_fill(0, count($trainingIds), '?'));
+                $sqlLista .= " AND adms_training_id NOT IN ($in)";
+                foreach ($trainingIds as $tid) {
+                    $params[] = (int) $tid;
+                }
+            }
+            $stmtLista = $conn->prepare($sqlLista);
+            foreach ($params as $indice => $valor) {
+                $stmtLista->bindValue($indice + 1, $valor, PDO::PARAM_INT);
+            }
+            $stmtLista->execute();
+            $removidos = $stmtLista->fetchAll(PDO::FETCH_ASSOC) ?: [];
 
-            $in = implode(',', array_fill(0, count($trainingIds), '?'));
-            $sql = "DELETE FROM adms_training_users
-                    WHERE adms_user_id = ?
-                      AND tipo_vinculo = 'cargo'
-                      AND status != 'concluido'
-                      AND adms_training_id NOT IN ($in)";
-            $stmt = $this->getConnection()->prepare($sql);
-            $stmt->bindValue(1, $userId, PDO::PARAM_INT);
-            foreach ($trainingIds as $k => $tid) {
-                $stmt->bindValue($k + 2, (int)$tid, PDO::PARAM_INT);
+            $stmt = $conn->prepare('DELETE FROM adms_training_users WHERE id = ?');
+            foreach ($removidos as $removido) {
+                $stmt->bindValue(1, (int) $removido['id'], PDO::PARAM_INT);
+                $stmt->execute();
+                $this->registrarTrilhaVinculo('DELETE', (int) $removido['id'], $removido, [], $autorId);
             }
-            $stmt->execute();
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->commit();
+            }
         } catch (Exception $e) {
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->rollBack();
+            }
             GenerateLog::generateLog("error", "Falha ao remover vínculos ativos de cargo fora da lista.", [
                 'user_id' => $userId,
                 'training_ids' => $trainingIds,
                 'error' => $e->getMessage()
             ]);
+            throw $e;
         }
     }
 
@@ -1665,12 +1969,20 @@ class TrainingUsersRepository extends DbConnection
                 }
                 $prazoDias = $this->resolvePrazoDias($trainingId, $userPositionId ?: null);
                 $dataLimite = (new \DateTime())->modify("+{$prazoDias} days")->format('Y-m-d');
+                $antesReprovado = $this->getByUserAndTraining($userId, $trainingId) ?? [];
                 $sql = 'UPDATE adms_training_users SET status = "dentro_do_prazo", motivo = "retreinamento", data_limite_primeiro_treinamento = :dataLimite, updated_at = NOW() WHERE adms_user_id = :userId AND adms_training_id = :trainingId';
                 $stmt = $this->getConnection()->prepare($sql);
                 $stmt->bindValue(':dataLimite', $dataLimite, PDO::PARAM_STR);
                 $stmt->bindValue(':userId', $userId, PDO::PARAM_INT);
                 $stmt->bindValue(':trainingId', $trainingId, PDO::PARAM_INT);
                 $stmt->execute();
+                if ($antesReprovado !== []) {
+                    $depoisReprovado = $antesReprovado;
+                    $depoisReprovado['status'] = 'dentro_do_prazo';
+                    $depoisReprovado['motivo'] = 'retreinamento';
+                    $depoisReprovado['data_limite_primeiro_treinamento'] = $dataLimite;
+                    $this->registrarTrilhaVinculo('UPDATE', (int) ($antesReprovado['id'] ?? 0), $antesReprovado, $depoisReprovado);
+                }
                 // NÃO marcar como concluído e não criar novo ciclo!
             } else {
                 // Marcar apenas o vínculo ativo mais recente como concluído.
@@ -1688,12 +2000,16 @@ class TrainingUsersRepository extends DbConnection
                 $activeId = (int)($stmtActive->fetchColumn() ?? 0);
 
                 if ($activeId > 0) {
+                    $antesConclusao = $this->getById($activeId) ?? [];
                     $sql = 'UPDATE adms_training_users
                             SET status = "concluido", updated_at = NOW()
                             WHERE id = ?';
                     $stmt = $this->getConnection()->prepare($sql);
                     $stmt->bindValue(1, $activeId, PDO::PARAM_INT);
                     $stmt->execute();
+                    $depoisConclusao = $antesConclusao;
+                    $depoisConclusao['status'] = 'concluido';
+                    $this->registrarTrilhaVinculo('UPDATE', $activeId, $antesConclusao, $depoisConclusao);
                 }
 
                 // Se deve criar novo ciclo e o treinamento tem reciclagem
@@ -2354,33 +2670,37 @@ class TrainingUsersRepository extends DbConnection
      */
     public function deleteIndividualVinculo(int $trainingId, int $userId): void
     {
+        $conn = $this->getConnection();
+        $transacaoPropria = !$conn->inTransaction();
         try {
-            // Captura os dados antigos antes da exclusão
+            if ($transacaoPropria) {
+                $conn->beginTransaction();
+            }
             $dadosAntes = $this->getByUserAndTraining($userId, $trainingId);
             
             $sql = 'DELETE FROM adms_training_users WHERE adms_training_id = :training_id AND adms_user_id = :user_id AND tipo_vinculo = \'individual\' AND status != \'concluido\'';
-            $stmt = $this->getConnection()->prepare($sql);
+            $stmt = $conn->prepare($sql);
             $stmt->bindValue(':training_id', $trainingId, PDO::PARAM_INT);
             $stmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
             $result = $stmt->execute();
             
-            // Se exclusão bem-sucedida, registra o log de alteração
-            if ($result && $dadosAntes) {
-                \App\adms\Models\Services\LogAlteracaoService::registrarAlteracao(
-                    'adms_training_users',
-                    $userId,
-                    $_SESSION['user_id'] ?? 0,
-                    'delete',
-                    $dadosAntes,
-                    []
-                );
+            if ($result && $dadosAntes && ($dadosAntes['tipo_vinculo'] ?? '') === 'individual' && ($dadosAntes['status'] ?? '') !== 'concluido') {
+                $objetoId = (int) ($dadosAntes['id'] ?? 0);
+                $this->registrarTrilhaVinculo('DELETE', $objetoId > 0 ? $objetoId : $userId, $dadosAntes, []);
+            }
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->commit();
             }
         } catch (Exception $e) {
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->rollBack();
+            }
             GenerateLog::generateLog("error", "Vínculo individual não excluído.", [
                 'user_id' => $userId,
                 'training_id' => $trainingId,
                 'error' => $e->getMessage()
             ]);
+            throw $e;
         }
     }
 
@@ -2643,10 +2963,31 @@ class TrainingUsersRepository extends DbConnection
 
     public function removeActiveLinksByTraining(int $trainingId): void
     {
-        $sql = "DELETE FROM adms_training_users WHERE adms_training_id = :training_id AND status != 'concluido'";
-        $stmt = $this->getConnection()->prepare($sql);
-        $stmt->bindValue(':training_id', $trainingId, PDO::PARAM_INT);
-        $stmt->execute();
+        $conn = $this->getConnection();
+        $transacaoPropria = !$conn->inTransaction();
+        if ($transacaoPropria) {
+            $conn->beginTransaction();
+        }
+        try {
+            $stmtLista = $conn->prepare("SELECT * FROM adms_training_users WHERE adms_training_id = :training_id AND status != 'concluido'");
+            $stmtLista->bindValue(':training_id', $trainingId, PDO::PARAM_INT);
+            $stmtLista->execute();
+            $removidos = $stmtLista->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            $stmt = $conn->prepare('DELETE FROM adms_training_users WHERE id = :id');
+            foreach ($removidos as $removido) {
+                $stmt->bindValue(':id', (int) $removido['id'], PDO::PARAM_INT);
+                $stmt->execute();
+                $this->registrarTrilhaVinculo('DELETE', (int) $removido['id'], $removido, []);
+            }
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->commit();
+            }
+        } catch (\Throwable $e) {
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->rollBack();
+            }
+            throw $e;
+        }
     }
 
     public function getLastCompletedTraining(int $userId, int $trainingId): ?array
@@ -2679,7 +3020,9 @@ class TrainingUsersRepository extends DbConnection
     public function cancelCompletedApplication(
         array $application,
         TrainingApplicationsRepository $applicationsRepo,
-        TrainingsRepository $trainingsRepo
+        TrainingsRepository $trainingsRepo,
+        string $motivoCodigo = '',
+        string $motivoTexto = ''
     ): array {
         $applicationId = (int)($application['id'] ?? 0);
         $userId = (int)($application['adms_user_id'] ?? 0);
@@ -2698,7 +3041,7 @@ class TrainingUsersRepository extends DbConnection
         try {
             $this->getConnection()->beginTransaction();
 
-            if (!$applicationsRepo->delete($applicationId)) {
+            if (!$applicationsRepo->delete($applicationId, $motivoCodigo, $motivoTexto)) {
                 throw new \RuntimeException('Erro ao excluir aplicação.');
             }
 
@@ -2708,7 +3051,9 @@ class TrainingUsersRepository extends DbConnection
                 $dataRealizacao,
                 $training,
                 $applicationsRepo,
-                $trainingsRepo
+                $trainingsRepo,
+                $motivoCodigo,
+                $motivoTexto
             );
 
             $this->getConnection()->commit();
@@ -2739,7 +3084,9 @@ class TrainingUsersRepository extends DbConnection
         ?string $dataRealizacao,
         array $training,
         TrainingApplicationsRepository $applicationsRepo,
-        TrainingsRepository $trainingsRepo
+        TrainingsRepository $trainingsRepo,
+        string $motivoCodigo = '',
+        string $motivoTexto = ''
     ): string {
         $isCurrentVersion = (int)($training['is_current_version'] ?? 0) === 1;
 
@@ -2763,7 +3110,7 @@ class TrainingUsersRepository extends DbConnection
 
         if (!empty($copiedApps)) {
             foreach ($copiedApps as $copiedApp) {
-                if (!$applicationsRepo->delete((int)$copiedApp['id'])) {
+                if (!$applicationsRepo->delete((int)$copiedApp['id'], $motivoCodigo, $motivoTexto)) {
                     throw new \RuntimeException('Erro ao excluir conclusão copiada na versão atual.');
                 }
             }
@@ -2830,13 +3177,17 @@ class TrainingUsersRepository extends DbConnection
                 $tipoVinculo = 'cargo';
             }
 
-            $sqlDelete = 'DELETE FROM adms_training_users
-                          WHERE adms_user_id = :user_id
-                            AND adms_training_id = :training_id';
-            $stmtDelete = $this->getConnection()->prepare($sqlDelete);
-            $stmtDelete->bindValue(':user_id', $userId, PDO::PARAM_INT);
-            $stmtDelete->bindValue(':training_id', $trainingId, PDO::PARAM_INT);
-            $stmtDelete->execute();
+            $stmtLista = $this->getConnection()->prepare('SELECT * FROM adms_training_users WHERE adms_user_id = :user_id AND adms_training_id = :training_id');
+            $stmtLista->bindValue(':user_id', $userId, PDO::PARAM_INT);
+            $stmtLista->bindValue(':training_id', $trainingId, PDO::PARAM_INT);
+            $stmtLista->execute();
+            $removidos = $stmtLista->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            $stmtDelete = $this->getConnection()->prepare('DELETE FROM adms_training_users WHERE id = :id');
+            foreach ($removidos as $removido) {
+                $stmtDelete->bindValue(':id', (int) $removido['id'], PDO::PARAM_INT);
+                $stmtDelete->execute();
+                $this->registrarTrilhaVinculo('DELETE', (int) $removido['id'], $removido, []);
+            }
 
             $this->insertOrUpdate($userId, $trainingId, 'dentro_do_prazo', (string)$tipoVinculo);
 

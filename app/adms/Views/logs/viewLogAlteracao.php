@@ -61,7 +61,13 @@ if ($tipoOperacao === 'INSERT') {
                             <strong>Usuário:</strong>
                         </div>
                         <div class="info-value">
-                            <span class="badge bg-success text-white"><?= $this->data['log']['usuario_nome'] ? htmlspecialchars($this->data['log']['usuario_nome']) : $this->data['log']['usuario_id'] ?></span>
+                            <?php
+                            $nomeUsuarioLog = trim((string) ($this->data['log']['usuario_nome'] ?? ''));
+                            if ($nomeUsuarioLog === '' && (int) ($this->data['log']['usuario_id'] ?? 0) === 0) {
+                                $nomeUsuarioLog = 'Sistema';
+                            }
+                            ?>
+                            <span class="badge bg-success text-white"><?= $nomeUsuarioLog !== '' ? htmlspecialchars($nomeUsuarioLog) : (int) ($this->data['log']['usuario_id'] ?? 0) ?></span>
                         </div>
                     </div>
                 </div>

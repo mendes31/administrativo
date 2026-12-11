@@ -43,7 +43,7 @@ class ViewTraining
 
         // Garante materialização dos vínculos obrigatórios por cargo
         // antes de calcular estatísticas e exibir detalhes.
-        $syncOk = $trainingUsersRepo->syncMandatoryCargoLinksForAllActiveUsers((int)$id);
+        $syncOk = $trainingUsersRepo->syncMandatoryCargoLinksForAllActiveUsers((int)$id, 0);
         if (!$syncOk) {
             GenerateLog::generateLog("error", "Falha ao sincronizar vínculos obrigatórios por cargo na visualização do treinamento.", [
                 'training_id' => (int)$id

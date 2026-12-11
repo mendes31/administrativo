@@ -85,7 +85,8 @@ class ListTrainingStatus
         // Garante materialização dos vínculos obrigatórios por cargo na tabela adms_training_users
         // antes da listagem de status.
         $syncOk = $trainingUsersRepo->syncMandatoryCargoLinksForAllActiveUsers(
-            !empty($filters['treinamento']) ? (int)$filters['treinamento'] : null
+            !empty($filters['treinamento']) ? (int)$filters['treinamento'] : null,
+            0
         );
         if (!$syncOk) {
             \App\adms\Helpers\GenerateLog::generateLog(

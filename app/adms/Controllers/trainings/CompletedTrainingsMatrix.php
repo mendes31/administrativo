@@ -123,6 +123,7 @@ class CompletedTrainingsMatrix
         // Adicionar configurações responsivas
         $data['responsiveClasses'] = $responsiveClasses;
         $data['paginationSettings'] = $paginationSettings;
+        $data['motivos'] = \App\adms\Models\Repository\LogJustificativasRepository::MOTIVOS;
         $loadView = new LoadViewService('adms/Views/trainings/completedTrainingsMatrix', $data);
         $loadView->loadView();
     }
@@ -315,6 +316,7 @@ class CompletedTrainingsMatrix
         }
 
         $applicationId = $_POST['application_id'] ?? null;
+        $motivoCodigo = trim((string) ($_POST['motivo_codigo'] ?? ''));
         $justificativa = trim($_POST['justificativa'] ?? '');
         $password = $_POST['password'] ?? '';
 
@@ -324,8 +326,9 @@ class CompletedTrainingsMatrix
             exit;
         }
 
-        if (empty($justificativa)) {
-            echo json_encode(['success' => false, 'message' => 'Justificativa é obrigatória']);
+        $erroMotivo = \App\adms\Models\Repository\LogJustificativasRepository::motivoValido($motivoCodigo, $justificativa);
+        if ($erroMotivo !== null) {
+            echo json_encode(['success' => false, 'message' => $erroMotivo]);
             exit;
         }
 
@@ -371,6 +374,8 @@ class CompletedTrainingsMatrix
             'instrutor_nome' => !empty($_POST['instrutor_nome']) ? trim($_POST['instrutor_nome']) : null,
             'observacoes' => !empty($_POST['observacoes']) ? trim($_POST['observacoes']) : null,
             'status' => 'concluido', // Manter status como concluído
+            'motivo_codigo' => $motivoCodigo,
+            'motivo_texto' => $justificativa,
         ];
 
         // Atualizar aplicação
@@ -379,47 +384,6 @@ class CompletedTrainingsMatrix
         if (!$result) {
             echo json_encode(['success' => false, 'message' => 'Erro ao atualizar aplicação']);
             exit;
-        }
-
-        // Buscar dados atualizados para o log
-        $applicationNova = $applicationsRepo->getById((int)$applicationId);
-
-        // Registrar log de alteração
-        LogAlteracaoService::registrarAlteracao(
-            'adms_training_applications',
-            (int)$applicationId,
-            $_SESSION['user_id'],
-            'update',
-            $applicationAtual,
-            $applicationNova
-        );
-
-        // Buscar o último log de alteração criado para vincular a justificativa
-        // O LogAlteracaoService já cria o log, então precisamos buscar o último criado
-        $logAlteracoesRepo = new LogAlteracoesRepository();
-        $sql = 'SELECT id FROM adms_log_alteracoes 
-                WHERE tabela = :tabela 
-                AND objeto_id = :objeto_id 
-                AND usuario_id = :usuario_id 
-                ORDER BY id DESC 
-                LIMIT 1';
-        $conn = $logAlteracoesRepo->getConnection();
-        $stmt = $conn->prepare($sql);
-        $stmt->bindValue(':tabela', 'adms_training_applications', \PDO::PARAM_STR);
-        $stmt->bindValue(':objeto_id', (int)$applicationId, \PDO::PARAM_INT);
-        $stmt->bindValue(':usuario_id', $_SESSION['user_id'], \PDO::PARAM_INT);
-        $stmt->execute();
-        $ultimoLog = $stmt->fetch(\PDO::FETCH_ASSOC);
-
-        if ($ultimoLog && isset($ultimoLog['id'])) {
-            // Salvar justificativa
-            $logJustificativasRepo = new LogJustificativasRepository();
-            $logJustificativasRepo->insert([
-                'log_alteracao_id' => $ultimoLog['id'],
-                'justificativa' => $justificativa,
-                'assinatura' => $_SESSION['user_name'] ?? 'Usuário não identificado',
-                'data_justificativa' => date('Y-m-d H:i:s'),
-            ]);
         }
 
         echo json_encode([
@@ -454,6 +418,7 @@ class CompletedTrainingsMatrix
         }
 
         $applicationId = $_POST['application_id'] ?? null;
+        $motivoCodigo = trim((string) ($_POST['motivo_codigo'] ?? ''));
         $justificativa = trim($_POST['justificativa'] ?? '');
         $password = $_POST['password'] ?? '';
 
@@ -462,8 +427,9 @@ class CompletedTrainingsMatrix
             exit;
         }
 
-        if ($justificativa === '') {
-            echo json_encode(['success' => false, 'message' => 'Justificativa é obrigatória']);
+        $erroMotivo = \App\adms\Models\Repository\LogJustificativasRepository::motivoValido($motivoCodigo, $justificativa);
+        if ($erroMotivo !== null) {
+            echo json_encode(['success' => false, 'message' => $erroMotivo]);
             exit;
         }
 
@@ -500,37 +466,14 @@ class CompletedTrainingsMatrix
         $cancelResult = $this->trainingUsersRepo->cancelCompletedApplication(
             $applicationAtual,
             $applicationsRepo,
-            $this->trainingsRepo
+            $this->trainingsRepo,
+            $motivoCodigo,
+            $justificativa
         );
 
         if (!$cancelResult['success']) {
             echo json_encode(['success' => false, 'message' => $cancelResult['message']]);
             exit;
-        }
-
-        $logAlteracoesRepo = new LogAlteracoesRepository();
-        $sql = 'SELECT id FROM adms_log_alteracoes
-                WHERE tabela = :tabela
-                AND objeto_id = :objeto_id
-                AND usuario_id = :usuario_id
-                ORDER BY id DESC
-                LIMIT 1';
-        $conn = $logAlteracoesRepo->getConnection();
-        $stmt = $conn->prepare($sql);
-        $stmt->bindValue(':tabela', 'adms_training_applications', \PDO::PARAM_STR);
-        $stmt->bindValue(':objeto_id', (int)$applicationId, \PDO::PARAM_INT);
-        $stmt->bindValue(':usuario_id', $_SESSION['user_id'], \PDO::PARAM_INT);
-        $stmt->execute();
-        $ultimoLog = $stmt->fetch(\PDO::FETCH_ASSOC);
-
-        if ($ultimoLog && isset($ultimoLog['id'])) {
-            $logJustificativasRepo = new LogJustificativasRepository();
-            $logJustificativasRepo->insert([
-                'log_alteracao_id' => $ultimoLog['id'],
-                'justificativa' => $justificativa,
-                'assinatura' => $_SESSION['user_name'] ?? 'Usuário não identificado',
-                'data_justificativa' => date('Y-m-d H:i:s'),
-            ]);
         }
 
         echo json_encode([

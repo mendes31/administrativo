@@ -70,7 +70,13 @@ class SaveTrainingUserLink
                 ]
             );
             
-            $repo->vincularUsuariosTreinamento($trainingId, $userIds);
+            try {
+                $repo->vincularUsuariosTreinamento($trainingId, $userIds);
+            } catch (\Throwable $e) {
+                $_SESSION['msg'] = '<div class="alert alert-danger">Não foi possível vincular. O que não entrou na trilha não foi gravado.</div>';
+                header('Location: ' . $_ENV['URL_ADM'] . 'list-trainings');
+                exit;
+            }
             
             // Log após chamar o método
             \App\adms\Helpers\GenerateLog::generateLog(

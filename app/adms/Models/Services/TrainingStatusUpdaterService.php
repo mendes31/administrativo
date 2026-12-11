@@ -11,18 +11,13 @@ use App\adms\Models\Repository\TrainingUsersRepository;
  * Estratégia:
  * - Persiste no disco a última data/hora de execução em:
  *   storage/cache/system/training_status_last_run.json
- * - Apenas executa o update se:
- *   - Nunca foi executado, ou
- *   - Já passou mais que $minIntervalSeconds desde a última execução
- *
- * Pode ser chamado em:
- * - Login (após autenticação)
- * - Dashboard / list-training-status
- * - Scripts em cron (com parâmetro $force = true)
+ * - No login e nas telas de treinamento, executa no máximo uma vez por dia.
+ * - O script de agendamento usa $force = true e pode rodar todo dia de madrugada.
+ * - O log dessa rotina é um registro de sistema, não o usuário da sessão.
  */
 class TrainingStatusUpdaterService
 {
-    private const DEFAULT_INTERVAL_SECONDS = 900; // 15 minutos
+    private const DEFAULT_INTERVAL_SECONDS = 86400;
 
     /**
      * Garante que os status dinâmicos estejam atualizados,
@@ -59,9 +54,22 @@ class TrainingStatusUpdaterService
                 }
             }
 
-            // Executar atualização dos status dinâmicos
+            $usuarioId = 0;
+            if ($force) {
+                $usuarioId = (int) ($_SESSION['user_id'] ?? 0);
+                $contexto = $usuarioId > 0
+                    ? 'Recálculo dos prazos depois de uma alteração feita por usuário com permissão.'
+                    : 'Recálculo dos prazos pela rotina agendada.';
+            } else {
+                $contexto = 'Recálculo dos prazos pelo calendário, no máximo uma vez por dia.';
+                $quem = trim((string) ($_SESSION['user_name'] ?? ''));
+                if ($quem !== '') {
+                    $contexto .= ' Sessão presente: ' . $quem . '.';
+                }
+            }
+
             $repo = new TrainingUsersRepository();
-            $updated = $repo->updateDynamicStatuses();
+            $updated = $repo->updateDynamicStatuses($contexto, $usuarioId);
 
             // Persistir nova data/hora de execução
             $payload = [

@@ -143,6 +143,10 @@ class LogAlteracoesRepository extends DbConnection
                         }
                         break;
                     case 'adms_training_users':
+                        if ((int) $log['objeto_id'] === 0) {
+                            $identificador = 'Recálculo automático de status';
+                            break;
+                        }
                         $repo = new \App\adms\Models\Repository\TrainingUsersRepository();
                         $rel = $repo->getById((int)$log['objeto_id']);
                         if ($rel && isset($rel['adms_user_id'], $rel['adms_training_id'])) {
@@ -150,7 +154,15 @@ class LogAlteracoesRepository extends DbConnection
                             $trainingRepo = new \App\adms\Models\Repository\TrainingsRepository();
                             $user = $userRepo->getUser((int)$rel['adms_user_id']);
                             $training = $trainingRepo->getTraining((int)$rel['adms_training_id']);
-                            $identificador = ($user['name'] ?? $rel['adms_user_id']) . ' - ' . ($training['title'] ?? $rel['adms_training_id']);
+                            $nomeUsuario = is_array($user) ? trim((string) ($user['name'] ?? '')) : '';
+                            $nomeTreinamento = is_array($training) ? trim((string) ($training['nome'] ?? '')) : '';
+                            if ($nomeUsuario !== '' && $nomeTreinamento !== '') {
+                                $identificador = $nomeUsuario . ' — ' . $nomeTreinamento;
+                            } elseif ($nomeUsuario !== '') {
+                                $identificador = $nomeUsuario;
+                            } else {
+                                $identificador = (string) $log['objeto_id'];
+                            }
                         } else {
                             $identificador = $log['objeto_id'];
                         }
@@ -158,7 +170,7 @@ class LogAlteracoesRepository extends DbConnection
                     case 'adms_trainings':
                         $repo = new \App\adms\Models\Repository\TrainingsRepository();
                         $training = $repo->getTraining((int)$log['objeto_id']);
-                        $identificador = $training && !empty($training['title']) ? $training['title'] : $log['objeto_id'];
+                        $identificador = is_array($training) && !empty($training['nome']) ? $training['nome'] : $log['objeto_id'];
                         break;
                     case 'adms_movements':
                         // Buscar o registro de movimentação
@@ -314,6 +326,10 @@ class LogAlteracoesRepository extends DbConnection
                     }
                     break;
                 case 'adms_training_users':
+                    if ((int) $log['objeto_id'] === 0) {
+                        $identificador = 'Recálculo automático de status';
+                        break;
+                    }
                     $repo = new \App\adms\Models\Repository\TrainingUsersRepository();
                     $rel = $repo->getById((int)$log['objeto_id']);
                     if ($rel && isset($rel['adms_user_id'], $rel['adms_training_id'])) {
@@ -321,7 +337,15 @@ class LogAlteracoesRepository extends DbConnection
                         $trainingRepo = new \App\adms\Models\Repository\TrainingsRepository();
                         $user = $userRepo->getUser((int)$rel['adms_user_id']);
                         $training = $trainingRepo->getTraining((int)$rel['adms_training_id']);
-                        $identificador = ($user['name'] ?? $rel['adms_user_id']) . ' - ' . ($training['title'] ?? $rel['adms_training_id']);
+                        $nomeUsuario = is_array($user) ? trim((string) ($user['name'] ?? '')) : '';
+                        $nomeTreinamento = is_array($training) ? trim((string) ($training['nome'] ?? '')) : '';
+                        if ($nomeUsuario !== '' && $nomeTreinamento !== '') {
+                            $identificador = $nomeUsuario . ' — ' . $nomeTreinamento;
+                        } elseif ($nomeUsuario !== '') {
+                            $identificador = $nomeUsuario;
+                        } else {
+                            $identificador = (string) $log['objeto_id'];
+                        }
                     } else {
                         $identificador = $log['objeto_id'];
                     }
@@ -329,7 +353,7 @@ class LogAlteracoesRepository extends DbConnection
                 case 'adms_trainings':
                     $repo = new \App\adms\Models\Repository\TrainingsRepository();
                     $training = $repo->getTraining((int)$log['objeto_id']);
-                    $identificador = $training && !empty($training['title']) ? $training['title'] : $log['objeto_id'];
+                    $identificador = is_array($training) && !empty($training['nome']) ? $training['nome'] : $log['objeto_id'];
                     break;
                 case 'adms_movements':
                     $movRepo = new \App\adms\Models\Repository\FinancialMovementsRepository();

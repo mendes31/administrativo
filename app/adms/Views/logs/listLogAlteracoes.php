@@ -73,6 +73,7 @@ $queryString = http_build_query($getParams);
                         <option value="INSERT" <?= ($this->data['filtros']['tipo'] ?? '') === 'INSERT' ? 'selected' : '' ?>>INSERT</option>
                         <option value="UPDATE" <?= ($this->data['filtros']['tipo'] ?? '') === 'UPDATE' ? 'selected' : '' ?>>UPDATE</option>
                         <option value="DELETE" <?= ($this->data['filtros']['tipo'] ?? '') === 'DELETE' ? 'selected' : '' ?>>DELETE</option>
+                        <option value="RECALCULO" <?= ($this->data['filtros']['tipo'] ?? '') === 'RECALCULO' ? 'selected' : '' ?>>RECALCULO</option>
                     </select>
                 </div>
                 <div class="col-md-2 d-flex align-items-end">
@@ -251,7 +252,13 @@ $queryString = http_build_query($getParams);
                                         </span>
                                     </td>
                                     <td class="text-start" style="padding-left: 8px;">
-                                        <i class="fas fa-user text-success me-1"></i><?= $log['usuario_nome'] ? htmlspecialchars($log['usuario_nome']) : $log['usuario_id'] ?>
+                                        <i class="fas fa-user text-success me-1"></i><?php
+                                        $nomeUsuarioLog = trim((string) ($log['usuario_nome'] ?? ''));
+                                        if ($nomeUsuarioLog === '' && (int) ($log['usuario_id'] ?? 0) === 0) {
+                                            $nomeUsuarioLog = 'Sistema';
+                                        }
+                                        echo $nomeUsuarioLog !== '' ? htmlspecialchars($nomeUsuarioLog) : (int) ($log['usuario_id'] ?? 0);
+                                        ?>
                                     </td>
                                     <td class="text-start" style="padding-left: 8px;">
                                         <i class="fas fa-calendar-alt text-warning me-1"></i><?= date('d/m/Y H:i', strtotime($log['data_alteracao'])) ?>
@@ -262,6 +269,7 @@ $queryString = http_build_query($getParams);
                                             'INSERT' => 'badge bg-success',
                                             'UPDATE' => 'badge bg-warning text-dark',
                                             'DELETE' => 'badge bg-danger',
+                                            'RECALCULO' => 'badge bg-info text-dark',
                                             default => 'badge bg-secondary'
                                         };
                                         ?>
@@ -466,6 +474,7 @@ $queryString = http_build_query($getParams);
                                                 'INSERT' => 'badge bg-success',
                                                 'UPDATE' => 'badge bg-warning text-dark',
                                                 'DELETE' => 'badge bg-danger',
+                                                'RECALCULO' => 'badge bg-info text-dark',
                                                 default => 'badge bg-secondary'
                                             };
                                             ?>
@@ -518,7 +527,13 @@ $queryString = http_build_query($getParams);
                                                     <span class="fw-semibold text-success">Usuário:</span>
                                                 </div>
                                                 <div class="ms-4">
-                                                    <span class="badge bg-success text-white"><?= $log['usuario_nome'] ? htmlspecialchars($log['usuario_nome']) : $log['usuario_id'] ?></span>
+                                                    <?php
+                                                    $nomeUsuarioLog = trim((string) ($log['usuario_nome'] ?? ''));
+                                                    if ($nomeUsuarioLog === '' && (int) ($log['usuario_id'] ?? 0) === 0) {
+                                                        $nomeUsuarioLog = 'Sistema';
+                                                    }
+                                                    ?>
+                                                    <span class="badge bg-success text-white"><?= $nomeUsuarioLog !== '' ? htmlspecialchars($nomeUsuarioLog) : (int) ($log['usuario_id'] ?? 0) ?></span>
                                                 </div>
                                             </div>
                                             <div class="col-12">
@@ -726,8 +741,7 @@ $queryString = http_build_query($getParams);
 #logAlteracoesTable td:nth-child(10),
 .log-wrap {
     white-space: normal;
-    overflow-wrap: anywhere;
-    word-break: break-word;
+    overflow-wrap: break-word;
     line-height: 1.3;
 }
 

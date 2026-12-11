@@ -681,8 +681,19 @@ thead th {
                     
                     <div class="row mb-3">
                         <div class="col-md-12">
-                            <label for="edit_justificativa" class="form-label">Justificativa *</label>
-                            <textarea class="form-control" id="edit_justificativa" name="justificativa" rows="3" required placeholder="Informe o motivo da alteração"></textarea>
+                            <label for="edit_motivo_codigo" class="form-label">Motivo *</label>
+                            <select class="form-select" id="edit_motivo_codigo" name="motivo_codigo" required>
+                                <option value="">Selecione</option>
+                                <?php foreach (($this->data['motivos'] ?? []) as $codigo => $rotulo): ?>
+                                    <option value="<?= htmlspecialchars((string) $codigo) ?>"><?= htmlspecialchars((string) $rotulo) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-12">
+                            <label for="edit_justificativa" class="form-label">Descrição *</label>
+                            <textarea class="form-control" id="edit_justificativa" name="justificativa" rows="3" required minlength="10" placeholder="Descreva a alteração. No motivo Outro, use pelo menos 15 caracteres."></textarea>
                         </div>
                     </div>
                     
@@ -725,8 +736,17 @@ thead th {
                     <p class="mb-3"><strong>Treinamento:</strong> <span id="delete_training_name"></span></p>
 
                     <div class="mb-3">
-                        <label for="delete_justificativa" class="form-label">Justificativa *</label>
-                        <textarea class="form-control" id="delete_justificativa" name="justificativa" rows="3" required placeholder="Informe o motivo do cancelamento"></textarea>
+                        <label for="delete_motivo_codigo" class="form-label">Motivo *</label>
+                        <select class="form-select" id="delete_motivo_codigo" name="motivo_codigo" required>
+                            <option value="">Selecione</option>
+                            <?php foreach (($this->data['motivos'] ?? []) as $codigo => $rotulo): ?>
+                                <option value="<?= htmlspecialchars((string) $codigo) ?>"><?= htmlspecialchars((string) $rotulo) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label for="delete_justificativa" class="form-label">Descrição *</label>
+                        <textarea class="form-control" id="delete_justificativa" name="justificativa" rows="3" required minlength="10" placeholder="Descreva o cancelamento. No motivo Outro, use pelo menos 15 caracteres."></textarea>
                     </div>
 
                     <div class="mb-3">

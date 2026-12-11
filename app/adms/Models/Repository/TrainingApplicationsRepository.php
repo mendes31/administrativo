@@ -104,6 +104,11 @@ class TrainingApplicationsRepository extends DbConnection
                 ':status' => $data['status'] ?? 'agendado',
                 ':created_at' => $createdAt,
             ], true), FILE_APPEND);
+            $conn = $this->getConnection();
+            $transacaoPropria = !$conn->inTransaction();
+            if ($transacaoPropria) {
+                $conn->beginTransaction();
+            }
             $executeResult = $stmt->execute();
             
             error_log("Execute result: " . ($executeResult ? 'TRUE' : 'FALSE'));
@@ -141,15 +146,21 @@ class TrainingApplicationsRepository extends DbConnection
                 ];
                 \App\adms\Models\Services\LogAlteracaoService::registrarAlteracao(
                     'adms_training_applications',
-                    $novoId,
-                    $_SESSION['user_id'] ?? 0,
+                    (int) $novoId,
+                    (int) ($_SESSION['user_id'] ?? 0),
                     'insert',
                     [],
                     $dadosDepois
                 );
             }
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->commit();
+            }
             return $novoId;
         } catch (Exception $e) {
+            if (isset($transacaoPropria, $conn) && $transacaoPropria && $conn->inTransaction()) {
+                $conn->rollBack();
+            }
             GenerateLog::generateLog("error", "Aplicação de treinamento não cadastrada.", [
                 'user_id' => $data['adms_user_id'] ?? '',
                 'training_id' => $data['adms_training_id'] ?? '',
@@ -167,6 +178,14 @@ class TrainingApplicationsRepository extends DbConnection
         try {
             // Captura os dados antigos antes da alteração
             $dadosAntes = $this->getById($id);
+            $motivoCodigo = trim((string) ($data['motivo_codigo'] ?? ''));
+            $motivoTexto = trim((string) ($data['motivo_texto'] ?? ''));
+            unset($data['motivo_codigo'], $data['motivo_texto']);
+            $conn = $this->getConnection();
+            $transacaoPropria = !$conn->inTransaction();
+            if ($transacaoPropria) {
+                $conn->beginTransaction();
+            }
             
             $sql = 'UPDATE adms_training_applications SET
                         data_realizacao = :data_realizacao,
@@ -218,17 +237,32 @@ class TrainingApplicationsRepository extends DbConnection
                     'observacoes' => $data['observacoes'] ?? null,
                     'status' => $data['status'] ?? 'agendado',
                 ];
+                $usuarioId = (int) ($_SESSION['user_id'] ?? 0);
                 \App\adms\Models\Services\LogAlteracaoService::registrarAlteracao(
                     'adms_training_applications',
                     $id,
-                    $_SESSION['user_id'] ?? 0,
+                    $usuarioId,
                     'update',
                     $dadosAntes,
                     $dadosDepois
                 );
+                if ($motivoCodigo !== '' && $motivoTexto !== '') {
+                    (new LogJustificativasRepository())->vincularAoUltimoLog(
+                        'adms_training_applications',
+                        $id,
+                        $usuarioId,
+                        LogJustificativasRepository::textoMotivo($motivoCodigo, $motivoTexto)
+                    );
+                }
+            }
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->commit();
             }
             return $result;
         } catch (Exception $e) {
+            if (isset($transacaoPropria, $conn) && $transacaoPropria && $conn->inTransaction()) {
+                $conn->rollBack();
+            }
             GenerateLog::generateLog("error", "Aplicação de treinamento não editada.", [
                 'id' => $id,
                 'error' => $e->getMessage()
@@ -458,32 +492,52 @@ class TrainingApplicationsRepository extends DbConnection
     /**
      * Exclui uma aplicação de treinamento com registro de auditoria.
      */
-    public function delete(int $id): bool
+    public function delete(int $id, string $motivoCodigo = '', string $motivoTexto = ''): bool
     {
+        $conn = $this->getConnection();
+        $transacaoPropria = !$conn->inTransaction();
         try {
             $dadosAntes = $this->getById($id);
             if (!$dadosAntes) {
                 return false;
             }
+            if ($transacaoPropria) {
+                $conn->beginTransaction();
+            }
 
             $sql = 'DELETE FROM adms_training_applications WHERE id = :id LIMIT 1';
-            $stmt = $this->getConnection()->prepare($sql);
+            $stmt = $conn->prepare($sql);
             $stmt->bindValue(':id', $id, PDO::PARAM_INT);
             $result = $stmt->execute();
 
             if ($result) {
+                $usuarioId = (int) ($_SESSION['user_id'] ?? 0);
                 \App\adms\Models\Services\LogAlteracaoService::registrarAlteracao(
                     'adms_training_applications',
                     $id,
-                    $_SESSION['user_id'] ?? 0,
+                    $usuarioId,
                     'delete',
                     $dadosAntes,
                     []
                 );
+                if (trim($motivoCodigo) !== '' && trim($motivoTexto) !== '') {
+                    (new LogJustificativasRepository())->vincularAoUltimoLog(
+                        'adms_training_applications',
+                        $id,
+                        $usuarioId,
+                        LogJustificativasRepository::textoMotivo($motivoCodigo, $motivoTexto)
+                    );
+                }
+            }
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->commit();
             }
 
             return $result;
         } catch (Exception $e) {
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->rollBack();
+            }
             GenerateLog::generateLog('error', 'Aplicação de treinamento não excluída.', [
                 'id' => $id,
                 'error' => $e->getMessage(),
