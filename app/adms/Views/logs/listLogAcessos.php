@@ -391,12 +391,12 @@ $queryString = http_build_query($getParams);
 }
 
 .log-desktop.table-responsive {
-    overflow-x: clip;
+    overflow-x: auto;
 }
 
 #logTable {
     width: 100%;
-    min-width: 0;
+    min-width: 860px;
     table-layout: fixed;
 }
 

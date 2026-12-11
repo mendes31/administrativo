@@ -686,12 +686,12 @@ $queryString = http_build_query($getParams);
 }
 
 .log-desktop.table-responsive {
-    overflow-x: clip;
+    overflow-x: auto;
 }
 
 #logAlteracoesTable {
     width: 100%;
-    min-width: 0;
+    min-width: 980px;
     table-layout: fixed;
 }
 
@@ -700,18 +700,24 @@ $queryString = http_build_query($getParams);
     vertical-align: middle;
 }
 
-#logAlteracoesTable th:nth-child(1), #logAlteracoesTable td:nth-child(1) { width: 6%; }
-#logAlteracoesTable th:nth-child(2), #logAlteracoesTable td:nth-child(2) { width: 13%; }
-#logAlteracoesTable th:nth-child(3), #logAlteracoesTable td:nth-child(3) { width: 6%; }
-#logAlteracoesTable th:nth-child(4), #logAlteracoesTable td:nth-child(4) { width: 18%; }
-#logAlteracoesTable th:nth-child(5), #logAlteracoesTable td:nth-child(5) { width: 11%; }
+#logAlteracoesTable th:nth-child(1), #logAlteracoesTable td:nth-child(1) { width: 5%; }
+#logAlteracoesTable th:nth-child(2), #logAlteracoesTable td:nth-child(2) { width: 12%; }
+#logAlteracoesTable th:nth-child(3), #logAlteracoesTable td:nth-child(3) { width: 5%; }
+#logAlteracoesTable th:nth-child(4), #logAlteracoesTable td:nth-child(4) { width: 16%; }
+#logAlteracoesTable th:nth-child(5), #logAlteracoesTable td:nth-child(5) { width: 10%; }
 #logAlteracoesTable th:nth-child(6), #logAlteracoesTable td:nth-child(6) { width: 8%; }
 #logAlteracoesTable th:nth-child(7), #logAlteracoesTable td:nth-child(7) { width: 7%; }
 #logAlteracoesTable th:nth-child(8), #logAlteracoesTable td:nth-child(8) { width: 8%; }
-#logAlteracoesTable th:nth-child(9), #logAlteracoesTable td:nth-child(9) { width: 8%; }
+#logAlteracoesTable th:nth-child(9), #logAlteracoesTable td:nth-child(9) { width: 7%; }
 #logAlteracoesTable th:nth-child(10), #logAlteracoesTable td:nth-child(10) { width: 8%; }
-#logAlteracoesTable th:nth-child(11), #logAlteracoesTable td:nth-child(11) { width: 4%; text-align: center; }
-#logAlteracoesTable th:nth-child(12), #logAlteracoesTable td:nth-child(12) { width: 3%; text-align: center; }
+#logAlteracoesTable th:nth-child(11), #logAlteracoesTable td:nth-child(11),
+#logAlteracoesTable th:nth-child(12), #logAlteracoesTable td:nth-child(12) {
+    width: 7%;
+    text-align: center;
+    white-space: nowrap;
+    padding-left: 4px;
+    padding-right: 4px;
+}
 
 #logAlteracoesTable td:nth-child(2),
 #logAlteracoesTable td:nth-child(4),
