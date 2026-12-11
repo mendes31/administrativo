@@ -11,6 +11,7 @@ use Phinx\Migration\AbstractMigration;
  */
 final class Rdc658BTrilhaHashEConsulta extends AbstractMigration
 {
+    private bool $avisoTriggerEmitido = false;
     public function up(): void
     {
         if ($this->hasTable('adms_log_alteracoes')) {
@@ -56,8 +57,8 @@ final class Rdc658BTrilhaHashEConsulta extends AbstractMigration
             'log_acessos',
             'log_consultas',
         ] as $sufixo) {
-            $this->execute('DROP TRIGGER IF EXISTS trg_' . $sufixo . '_no_update');
-            $this->execute('DROP TRIGGER IF EXISTS trg_' . $sufixo . '_no_delete');
+            $this->removerTrigger('trg_' . $sufixo . '_no_update');
+            $this->removerTrigger('trg_' . $sufixo . '_no_delete');
         }
 
         if ($this->hasTable('adms_log_consultas')) {
@@ -157,16 +158,58 @@ final class Rdc658BTrilhaHashEConsulta extends AbstractMigration
         }
         $atualizacao = 'trg_' . $sufixo . '_no_update';
         $exclusao = 'trg_' . $sufixo . '_no_delete';
-        $this->execute('DROP TRIGGER IF EXISTS ' . $atualizacao);
-        $this->execute('DROP TRIGGER IF EXISTS ' . $exclusao);
+        if (!$this->removerTrigger($atualizacao) || !$this->removerTrigger($exclusao)) {
+            return;
+        }
         $mensagem = 'A trilha de auditoria nao pode ser alterada nem apagada.';
-        $this->execute(
-            "CREATE TRIGGER {$atualizacao} BEFORE UPDATE ON {$tabela}
-             FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '{$mensagem}'"
-        );
-        $this->execute(
-            "CREATE TRIGGER {$exclusao} BEFORE DELETE ON {$tabela}
-             FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '{$mensagem}'"
+        try {
+            $this->execute(
+                "CREATE TRIGGER {$atualizacao} BEFORE UPDATE ON {$tabela}
+                 FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '{$mensagem}'"
+            );
+            $this->execute(
+                "CREATE TRIGGER {$exclusao} BEFORE DELETE ON {$tabela}
+                 FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '{$mensagem}'"
+            );
+        } catch (\Throwable $e) {
+            if (!$this->privilegioDeTriggerNegado($e)) {
+                throw $e;
+            }
+            $this->avisarSemTrigger();
+        }
+    }
+
+    private function removerTrigger(string $nome): bool
+    {
+        try {
+            $this->execute('DROP TRIGGER IF EXISTS ' . $nome);
+
+            return true;
+        } catch (\Throwable $e) {
+            if (!$this->privilegioDeTriggerNegado($e)) {
+                throw $e;
+            }
+            $this->avisarSemTrigger();
+
+            return false;
+        }
+    }
+
+    private function privilegioDeTriggerNegado(\Throwable $e): bool
+    {
+        $mensagem = $e->getMessage();
+
+        return str_contains($mensagem, '1142') || stripos($mensagem, 'TRIGGER command denied') !== false;
+    }
+
+    private function avisarSemTrigger(): void
+    {
+        if ($this->avisoTriggerEmitido) {
+            return;
+        }
+        $this->avisoTriggerEmitido = true;
+        $this->getOutput()?->writeln(
+            '<comment>O usuário do banco não tem privilégio TRIGGER. A cadeia de hash foi gravada; o bloqueio de UPDATE/DELETE no banco não foi criado.</comment>'
         );
     }
 }
