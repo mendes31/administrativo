@@ -1,7 +1,6 @@
 name: Trilha do núcleo
 
 on:
-  push:
   pull_request:
 
 jobs:
