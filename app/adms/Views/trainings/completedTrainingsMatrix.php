@@ -673,38 +673,11 @@ thead th {
                         </div>
                     </div>
                     
-                    <hr>
-                    
-                    <div class="alert alert-warning">
-                        <strong>Atenção:</strong> Para salvar as alterações, é necessário informar uma justificativa e confirmar com sua senha.
+                    <div class="alert alert-warning mb-0">
+                        Ao salvar, a confirmação pede o motivo, a justificativa e a sua senha.
                     </div>
                     
-                    <div class="row mb-3">
-                        <div class="col-md-12">
-                            <label for="edit_motivo_codigo" class="form-label">Motivo *</label>
-                            <select class="form-select" id="edit_motivo_codigo" name="motivo_codigo" required>
-                                <option value="">Selecione</option>
-                                <?php foreach (($this->data['motivos'] ?? []) as $codigo => $rotulo): ?>
-                                    <option value="<?= htmlspecialchars((string) $codigo) ?>"><?= htmlspecialchars((string) $rotulo) ?></option>
-                                <?php endforeach; ?>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="row mb-3">
-                        <div class="col-md-12">
-                            <label for="edit_justificativa" class="form-label">Descrição *</label>
-                            <textarea class="form-control" id="edit_justificativa" name="justificativa" rows="3" required minlength="10" placeholder="Descreva a alteração. No motivo Outro, use pelo menos 15 caracteres."></textarea>
-                        </div>
-                    </div>
-                    
-                    <div class="row mb-3">
-                        <div class="col-md-12">
-                            <label for="edit_password" class="form-label">Senha de Confirmação *</label>
-                            <input type="password" class="form-control" id="edit_password" name="password" required placeholder="Digite sua senha para confirmar a alteração">
-                        </div>
-                    </div>
-                    
-                    <div id="edit_error_message" class="alert alert-danger d-none"></div>
+                    <div id="edit_error_message" class="alert alert-danger d-none mt-3"></div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
@@ -734,27 +707,9 @@ thead th {
 
                     <p class="mb-1"><strong>Colaborador:</strong> <span id="delete_user_name"></span></p>
                     <p class="mb-3"><strong>Treinamento:</strong> <span id="delete_training_name"></span></p>
+                    <p class="mb-0 text-muted">A confirmação pede o motivo, a justificativa e a sua senha.</p>
 
-                    <div class="mb-3">
-                        <label for="delete_motivo_codigo" class="form-label">Motivo *</label>
-                        <select class="form-select" id="delete_motivo_codigo" name="motivo_codigo" required>
-                            <option value="">Selecione</option>
-                            <?php foreach (($this->data['motivos'] ?? []) as $codigo => $rotulo): ?>
-                                <option value="<?= htmlspecialchars((string) $codigo) ?>"><?= htmlspecialchars((string) $rotulo) ?></option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div class="mb-3">
-                        <label for="delete_justificativa" class="form-label">Descrição *</label>
-                        <textarea class="form-control" id="delete_justificativa" name="justificativa" rows="3" required minlength="10" placeholder="Descreva o cancelamento. No motivo Outro, use pelo menos 15 caracteres."></textarea>
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="delete_password" class="form-label">Senha de Confirmação *</label>
-                        <input type="password" class="form-control" id="delete_password" name="password" required placeholder="Digite sua senha para confirmar o cancelamento">
-                    </div>
-
-                    <div id="delete_error_message" class="alert alert-danger d-none"></div>
+                    <div id="delete_error_message" class="alert alert-danger d-none mt-3"></div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Voltar</button>
@@ -847,10 +802,22 @@ function openEditModal(applicationId) {
 // Submeter formulário
 document.getElementById('editTrainingForm').addEventListener('submit', function(e) {
     e.preventDefault();
-    
-    const formData = new FormData(this);
+    const form = this;
     const errorDiv = document.getElementById('edit_error_message');
     errorDiv.classList.add('d-none');
+    abrirAssinaturaEletronica({
+        titulo: 'Assinatura eletrônica',
+        pergunta: 'Deseja realmente alterar este treinamento realizado?',
+        botao: 'Confirmar'
+    }).then(function (dados) {
+        if (!dados) {
+            return;
+        }
+    const formData = new FormData(form);
+    formData.set('motivo_codigo', dados.motivo_codigo);
+    formData.set('motivo_texto', dados.motivo_texto);
+    formData.set('justificativa', dados.motivo_texto);
+    formData.set('password', dados.password);
     
     fetch('<?= $_ENV['URL_ADM'] ?>completed-trainings-matrix/update-application', {
         method: 'POST',
@@ -864,28 +831,41 @@ document.getElementById('editTrainingForm').addEventListener('submit', function(
             modal.hide();
             window.location.reload();
         } else {
-            // Mostrar erro
             errorDiv.textContent = data.message || 'Erro ao salvar alterações';
             errorDiv.classList.remove('d-none');
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('editTrainingModal')).show();
         }
     })
     .catch(error => {
         console.error('Erro:', error);
         errorDiv.textContent = 'Erro ao processar requisição';
         errorDiv.classList.remove('d-none');
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('editTrainingModal')).show();
+    });
     });
 });
 
 document.getElementById('deleteTrainingForm').addEventListener('submit', function(e) {
     e.preventDefault();
-
-    const formData = new FormData(this);
+    const form = this;
     const errorDiv = document.getElementById('delete_error_message');
     errorDiv.classList.add('d-none');
+    const colaborador = (document.getElementById('delete_user_name').textContent || '').trim();
+    const treinamento = (document.getElementById('delete_training_name').textContent || '').trim();
 
-    if (!confirm('Tem certeza que deseja cancelar este treinamento realizado?')) {
-        return;
-    }
+    abrirAssinaturaEletronica({
+        titulo: 'Confirmar exclusão',
+        pergunta: 'Deseja realmente cancelar o treinamento ' + treinamento + ' de ' + colaborador + '?',
+        botao: 'Excluir'
+    }).then(function (dados) {
+        if (!dados) {
+            return;
+        }
+    const formData = new FormData(form);
+    formData.set('motivo_codigo', dados.motivo_codigo);
+    formData.set('motivo_texto', dados.motivo_texto);
+    formData.set('justificativa', dados.motivo_texto);
+    formData.set('password', dados.password);
 
     fetch('<?= $_ENV['URL_ADM'] ?>completed-trainings-matrix/delete-application', {
         method: 'POST',
@@ -900,12 +880,15 @@ document.getElementById('deleteTrainingForm').addEventListener('submit', functio
         } else {
             errorDiv.textContent = data.message || 'Erro ao cancelar treinamento';
             errorDiv.classList.remove('d-none');
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('deleteTrainingModal')).show();
         }
     })
     .catch(error => {
         console.error('Erro:', error);
         errorDiv.textContent = 'Erro ao processar requisição';
         errorDiv.classList.remove('d-none');
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('deleteTrainingModal')).show();
+    });
     });
 });
 </script> 

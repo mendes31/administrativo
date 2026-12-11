@@ -53,7 +53,21 @@ class LogJustificativasRepository extends DbConnection
         return 'usuário ' . $id . ' (' . $nome . '); senha confirmada nesta ação';
     }
 
-    public function vincularAoUltimoLog(string $tabela, int $objetoId, int $usuarioId, string $justificativa): void
+    /**
+     * Identifica quem alterou quando a tela não pede a senha de novo.
+     */
+    public static function assinaturaIdentificada(): string
+    {
+        $id = (int) ($_SESSION['user_id'] ?? 0);
+        $nome = trim((string) ($_SESSION['user_name'] ?? ''));
+        if ($nome === '') {
+            $nome = 'sem nome na sessão';
+        }
+
+        return 'usuário ' . $id . ' (' . $nome . ')';
+    }
+
+    public function vincularAoUltimoLog(string $tabela, int $objetoId, int $usuarioId, string $justificativa, bool $senhaConfirmada = true): void
     {
         $sql = 'SELECT id FROM adms_log_alteracoes
                 WHERE tabela = :tabela AND objeto_id = :objeto_id AND usuario_id = :usuario_id
@@ -70,12 +84,45 @@ class LogJustificativasRepository extends DbConnection
         $gravou = $this->insert([
             'log_alteracao_id' => $logId,
             'justificativa' => $justificativa,
-            'assinatura' => self::assinaturaConfirmada(),
+            'assinatura' => $senhaConfirmada ? self::assinaturaConfirmada() : self::assinaturaIdentificada(),
             'data_justificativa' => date('Y-m-d H:i:s'),
         ]);
         if ($gravou === false) {
             throw new \RuntimeException('Falha ao gravar o motivo na trilha.');
         }
+    }
+
+    public function exigirEVincular(string $tabela, int $objetoId, int $usuarioId, string $codigo, string $texto, bool $senhaConfirmada = false): void
+    {
+        $erro = self::motivoValido($codigo, $texto);
+        if ($erro !== null) {
+            throw new \RuntimeException($erro);
+        }
+        $this->vincularAoUltimoLog($tabela, $objetoId, $usuarioId, self::textoMotivo($codigo, $texto), $senhaConfirmada);
+    }
+
+    /**
+     * @param int[] $logIds
+     * @return array<int, array<string, mixed>>
+     */
+    public function listarPorLogs(array $logIds): array
+    {
+        $logIds = array_values(array_unique(array_filter(array_map('intval', $logIds))));
+        if ($logIds === []) {
+            return [];
+        }
+        $placeholders = implode(',', array_fill(0, count($logIds), '?'));
+        $sql = 'SELECT log_alteracao_id, justificativa, assinatura, data_justificativa
+                FROM adms_log_justificativas
+                WHERE log_alteracao_id IN (' . $placeholders . ')';
+        $stmt = $this->getConnection()->prepare($sql);
+        $stmt->execute($logIds);
+        $porLog = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: [] as $linha) {
+            $porLog[(int) $linha['log_alteracao_id']] = $linha;
+        }
+
+        return $porLog;
     }
 
     public function getByLogAlteracaoId(int $logAlteracaoId): array|bool

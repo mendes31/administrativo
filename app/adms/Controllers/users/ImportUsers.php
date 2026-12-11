@@ -1026,6 +1026,7 @@ class ImportUsers
                         $payload,
                         $payload['empresa_contratante'] ?? null
                     );
+                    $payload['created_by'] = (int) ($_SESSION['user_id'] ?? 0);
                     $okCreate = $repo->createUser($payload);
                     if ($okCreate) {
                         $formationAction = $scope === 'both'
@@ -2056,6 +2057,7 @@ class ImportUsers
                         $payload,
                         $payload['empresa_contratante'] ?? null
                     );
+                    $payload['created_by'] = (int) ($_SESSION['user_id'] ?? 0);
                     $ok = $repo->createUser($payload);
                     if ($ok) {
                         $formationAction = $scope === 'both'

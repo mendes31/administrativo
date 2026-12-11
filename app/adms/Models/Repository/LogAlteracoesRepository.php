@@ -438,6 +438,118 @@ class LogAlteracoesRepository extends DbConnection
         return $identificador;
     }
 
+    /**
+     * Instâncias de um cadastro, da mais antiga para a mais recente, no máximo $limite das últimas.
+     *
+     * @return array{total:int,linhas:array<int,array<string,mixed>>}
+     */
+    public function listarInstanciasDoObjeto(string $tabela, string $objetoId, int $limite = 200): array
+    {
+        $limite = max(1, min(200, $limite));
+        $count = $this->getConnection()->prepare(
+            'SELECT COUNT(*) FROM adms_log_alteracoes WHERE tabela = :tabela AND objeto_id = :objeto_id'
+        );
+        $count->bindValue(':tabela', $tabela);
+        $count->bindValue(':objeto_id', $objetoId);
+        $count->execute();
+        $total = (int) $count->fetchColumn();
+        if ($total === 0) {
+            return ['total' => 0, 'linhas' => []];
+        }
+
+        $sql = 'SELECT log.id, log.objeto_id, log.usuario_id, log.data_alteracao, log.tipo_operacao,
+                       usr.name AS usuario_nome
+                FROM adms_log_alteracoes log
+                LEFT JOIN adms_users usr ON usr.id = log.usuario_id
+                WHERE log.tabela = :tabela AND log.objeto_id = :objeto_id
+                ORDER BY log.data_alteracao DESC, log.id DESC
+                LIMIT :limite';
+        $stmt = $this->getConnection()->prepare($sql);
+        $stmt->bindValue(':tabela', $tabela);
+        $stmt->bindValue(':objeto_id', $objetoId);
+        $stmt->bindValue(':limite', $limite, PDO::PARAM_INT);
+        $stmt->execute();
+        $linhas = array_reverse($stmt->fetchAll(PDO::FETCH_ASSOC) ?: []);
+
+        return ['total' => $total, 'linhas' => $linhas];
+    }
+
+    /**
+     * Data de criação gravada no próprio cadastro, quando a tabela tem created_at.
+     */
+    public function dataCriacaoDoCadastro(string $tabela, int $id): ?string
+    {
+        if ($id <= 0 || !preg_match('/^[a-z0-9_]{1,64}$/', $tabela)) {
+            return null;
+        }
+        try {
+            $coluna = $this->getConnection()->prepare(
+                'SELECT 1 FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :tabela AND COLUMN_NAME = \'created_at\''
+            );
+            $coluna->bindValue(':tabela', $tabela);
+            $coluna->execute();
+            if (!$coluna->fetchColumn()) {
+                return null;
+            }
+            $stmt = $this->getConnection()->prepare(
+                'SELECT created_at FROM `' . $tabela . '` WHERE id = :id LIMIT 1'
+            );
+            $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+            $stmt->execute();
+            $data = $stmt->fetchColumn();
+            if (!is_string($data) || $data === '' || str_starts_with($data, '0000-00-00')) {
+                return null;
+            }
+
+            return $data;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Nome de quem incluiu o cadastro, quando a tabela guarda created_by ou criado_por.
+     */
+    public function autorCriacaoDoCadastro(string $tabela, int $id): ?string
+    {
+        if ($id <= 0 || !preg_match('/^[a-z0-9_]{1,64}$/', $tabela)) {
+            return null;
+        }
+        try {
+            $coluna = $this->getConnection()->prepare(
+                'SELECT COLUMN_NAME FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :tabela
+                   AND COLUMN_NAME IN (\'created_by\', \'criado_por\')
+                 ORDER BY FIELD(COLUMN_NAME, \'created_by\', \'criado_por\')
+                 LIMIT 1'
+            );
+            $coluna->bindValue(':tabela', $tabela);
+            $coluna->execute();
+            $nomeColuna = $coluna->fetchColumn();
+            if (!is_string($nomeColuna) || $nomeColuna === '') {
+                return null;
+            }
+            $stmt = $this->getConnection()->prepare(
+                'SELECT c.`' . $nomeColuna . '` AS autor_id, u.name AS autor_nome
+                 FROM `' . $tabela . '` c
+                 LEFT JOIN adms_users u ON u.id = c.`' . $nomeColuna . '`
+                 WHERE c.id = :id LIMIT 1'
+            );
+            $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+            $stmt->execute();
+            $linha = $stmt->fetch(PDO::FETCH_ASSOC);
+            if (!is_array($linha) || (int) ($linha['autor_id'] ?? 0) <= 0) {
+                return null;
+            }
+            $nome = trim((string) ($linha['autor_nome'] ?? ''));
+
+            return $nome !== '' ? $nome : 'Usuário ' . (int) $linha['autor_id'];
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
     public function getById(int $id): array|bool
     {
         $sql = 'SELECT log.*, usr.name as usuario_nome FROM adms_log_alteracoes log LEFT JOIN adms_users usr ON log.usuario_id = usr.id WHERE log.id = :id';

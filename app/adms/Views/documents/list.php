@@ -4,6 +4,7 @@ use App\adms\Helpers\CSRFHelper;
 
 // Gera o token CSRF para proteger o formulário de deleção
 $csrf_token = CSRFHelper::generateCSRFToken('form_delete_document');
+include __DIR__ . '/../partials/motivo_trilha_script.php';
 
 // Recupera valores dos filtros para manter preenchido após submit
 $filter_name = htmlspecialchars($_GET['name'] ?? '');
@@ -132,7 +133,7 @@ $filter_cod_doc = htmlspecialchars($_GET['cod_doc'] ?? '');
                                             <form id="formDelete<?php echo $id; ?>" action="<?php echo $_ENV['URL_ADM']; ?>delete-document" method="POST" class="d-inline">
                                                 <input type="hidden" name="csrf_token" value="<?php echo $csrf_token; ?>">
                                                 <input type="hidden" name="id" id="id" value="<?php echo $id ?? ''; ?>">
-                                                <button type="submit" class="btn btn-danger btn-sm me-1 mb-1" onclick="confirmDeletion(event, <?php echo $id; ?>)"><i class="fa-regular fa-trash-can"></i> Apagar</button>
+                                                <button type="button" class="btn btn-danger btn-sm me-1 mb-1" onclick="confirmDeletionComMotivo(event, 'formDelete<?php echo $id; ?>', <?= htmlspecialchars(json_encode('Deseja realmente excluir o documento ' . ($cod_doc ?? '') . ' — ' . ($name_doc ?? '') . '?', JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>)"><i class="fa-regular fa-trash-can"></i> Apagar</button>
                                             </form>
                                         <?php } ?>
                                     </td>
@@ -172,7 +173,7 @@ $filter_cod_doc = htmlspecialchars($_GET['cod_doc'] ?? '');
                                         <form id="formDeleteMobile<?= $id; ?>" action="<?= $_ENV['URL_ADM']; ?>delete-document" method="POST" class="d-inline">
                                             <input type="hidden" name="csrf_token" value="<?= $csrf_token; ?>">
                                             <input type="hidden" name="id" id="id" value="<?= $id ?? ''; ?>">
-                                            <button type="submit" class="btn btn-danger btn-sm me-1 mb-1" onclick="confirmDeletion(event, <?= $id; ?>)"><i class="fa-regular fa-trash-can"></i> Apagar</button>
+                                            <button type="button" class="btn btn-danger btn-sm me-1 mb-1" onclick="confirmDeletionComMotivo(event, 'formDeleteMobile<?= $id; ?>', <?= htmlspecialchars(json_encode('Deseja realmente excluir o documento ' . ($cod_doc ?? '') . ' — ' . ($name_doc ?? '') . '?', JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>)"><i class="fa-regular fa-trash-can"></i> Apagar</button>
                                         </form>
                                     <?php } ?>
                                 </div>

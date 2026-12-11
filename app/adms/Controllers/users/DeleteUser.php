@@ -74,7 +74,18 @@ class DeleteUser
         $educationFiles = (new UserEducationsRepository())->getByUserId((int) $this->data['form']['id']);
 
         // Instanciar o repositório para apagar o registro do banco de dados
-        $result = $deleteUser->deleteUser($this->data['form']['id']);
+        $motivoCodigo = trim((string) ($this->data['form']['motivo_codigo'] ?? ''));
+        $motivoTexto = trim((string) ($this->data['form']['motivo_texto'] ?? ''));
+        $password = (string) ($this->data['form']['password'] ?? '');
+        unset($this->data['form']['password']);
+        $assinatura = \App\adms\Models\Services\SensitiveActionService::validarAssinatura($motivoCodigo, $motivoTexto, $password);
+        if (!$assinatura['success']) {
+            $_SESSION['error'] = $assinatura['message'];
+            header("Location: {$_ENV['URL_ADM']}list-users");
+            return;
+        }
+
+        $result = $deleteUser->deleteUser((int) $this->data['form']['id'], $motivoCodigo, $motivoTexto, true);
 
         // Acessa o IF se o repository retornou TRUE
         if ($result) {

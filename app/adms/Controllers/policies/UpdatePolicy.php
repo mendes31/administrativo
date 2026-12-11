@@ -51,6 +51,14 @@ class UpdatePolicy
     private function prepareViewData(array $policy, PoliciesRepository $repo): void
     {
         $this->data['policy'] = $policy;
+        $policyId = (int) ($policy['id'] ?? 0);
+        if ($policyId > 0) {
+            $this->data['log_resumo'] = \App\adms\Models\Services\LogResumoService::getResumo(
+                'adms_policies',
+                $policyId,
+                $_ENV['URL_ADM'] . 'update-policy/' . $policyId
+            );
+        }
         $this->data['categorias'] = $repo->getCategorias();
 
         $deptRepo = new DepartmentsRepository();
@@ -87,8 +95,15 @@ class UpdatePolicy
         $notificar     = !empty($form['notificar']);
         $notifyDepartments = $form['notify_departments'] ?? [];
 
-        if ($titulo === '' || $conteudo === '' || $categoriaId <= 0 || $departmentId <= 0) {
-            $_SESSION['msg'] = '<div class="alert alert-danger">Preencha todos os campos obrigatórios.</div>';
+        $senhaAssinatura = (string) ($_POST['password'] ?? '');
+        unset($_POST['password'], $form['password']);
+        $assinatura = \App\adms\Models\Services\SensitiveActionService::validarAssinatura(
+            trim((string) ($_POST['motivo_codigo'] ?? '')),
+            trim((string) ($_POST['motivo_texto'] ?? '')),
+            $senhaAssinatura
+        );
+        if ($titulo === '' || $conteudo === '' || $categoriaId <= 0 || $departmentId <= 0 || !$assinatura['success']) {
+            $_SESSION['msg'] = '<div class="alert alert-danger">' . htmlspecialchars($assinatura['success'] ? 'Preencha todos os campos obrigatórios.' : $assinatura['message']) . '</div>';
             $_SESSION['msg_type'] = 'danger';
             $this->prepareViewData($oldPolicy, $repo);
             return;
@@ -176,6 +191,9 @@ class UpdatePolicy
             'ativo'         => $ativo,
             'publish_at'    => $publishDt ? $publishDt->format('Y-m-d H:i:s') : null,
             'expire_at'     => $expireDt ? $expireDt->format('Y-m-d H:i:s') : null,
+            'motivo_codigo' => trim((string) ($_POST['motivo_codigo'] ?? '')),
+            'motivo_texto'  => trim((string) ($_POST['motivo_texto'] ?? '')),
+            'senha_confirmada' => '1',
         ];
 
         try {

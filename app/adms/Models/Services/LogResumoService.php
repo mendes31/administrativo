@@ -18,7 +18,7 @@ class LogResumoService
      * @param string $tabela   Nome da tabela no log (ex.: 'lgpd_bases_legais')
      * @param int    $objetoId  ID do registro na tabela
      * @param string|null $returnUrl URL para voltar ao cadastro (opcional)
-     * @return array{has_logs:bool,count:int,list_url:string}
+     * @return array{has_logs:bool,count:int,list_url:string,tabela:string,objeto_id:string}
      */
     public static function getResumo(string $tabela, int $objetoId, ?string $returnUrl = null): array
     {
@@ -43,6 +43,8 @@ class LogResumoService
             'has_logs' => $hasLogs,
             'count'    => (int)$count,
             'list_url' => $listUrl,
+            'tabela' => $tabela,
+            'objeto_id' => (string) $objetoId,
         ];
     }
 

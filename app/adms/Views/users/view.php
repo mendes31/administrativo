@@ -7,6 +7,7 @@ use App\adms\Helpers\UserEducationHelper;
 use App\adms\Helpers\UserFormHelper;
 
 $csrf_token = CSRFHelper::generateCSRFToken('form_delete_user');
+include __DIR__ . '/../partials/motivo_trilha_script.php';
 $csrf_token_delete_image = CSRFHelper::generateCSRFToken('form_delete_user_image');
 
 $urlAdm = (string) ($_ENV['URL_ADM'] ?? '');
@@ -104,10 +105,11 @@ $editTab = $activeTab === 'historico' ? 'usuario' : $activeTab;
                         <?php
                         $log_resumo = $this->data['log_resumo'] ?? [];
                         $log_btn_class = 'btn btn-outline-info btn-sm';
+                        $log_titulo = (string) ($userRow['name'] ?? '');
                         include __DIR__ . '/../partials/button_log_alteracoes.php';
                         ?>
                         <?php if (in_array('DeleteUser', $perms, true) && $userId > 0): ?>
-                            <button type="button" class="btn btn-danger btn-sm" onclick="confirmDeletion(event, <?= $userId ?>)"><i class="fa-regular fa-trash-can"></i> Apagar</button>
+                            <button type="button" class="btn btn-danger btn-sm" onclick="confirmExclusaoUsuario(event, 'formDelete<?= $userId ?>', <?= htmlspecialchars(json_encode((string) ($userRow['name'] ?? ''), JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>)"><i class="fa-regular fa-trash-can"></i> Apagar</button>
                         <?php endif; ?>
                     </div>
                     <?php if (in_array('DeleteUser', $perms, true) && $userId > 0): ?>
@@ -131,13 +133,13 @@ $editTab = $activeTab === 'historico' ? 'usuario' : $activeTab;
                         <a class="user-view-more-banner-item" href="<?= htmlspecialchars($urlAdm . 'sst-employee-profile/' . $userId, ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-heart-pulse"></i><span>SST</span></a>
                     <?php endif; ?>
                     <?php
-                    $logResumoMobile = $this->data['log_resumo'] ?? [];
-                    if (!empty($logResumoMobile['list_url']) && (int) ($logResumoMobile['count'] ?? 0) > 0):
+                    $log_resumo = $this->data['log_resumo'] ?? [];
+                    $log_btn_class = 'user-view-more-banner-item';
+                    $log_titulo = (string) ($userRow['name'] ?? '');
+                    include __DIR__ . '/../partials/button_log_alteracoes.php';
                     ?>
-                        <a class="user-view-more-banner-item" href="<?= htmlspecialchars((string) $logResumoMobile['list_url'], ENT_QUOTES, 'UTF-8') ?>"><i class="fas fa-history"></i><span>Log de alterações (<?= (int) $logResumoMobile['count'] ?>)</span></a>
-                    <?php endif; ?>
                     <?php if (in_array('DeleteUser', $perms, true) && $userId > 0): ?>
-                        <button type="button" class="user-view-more-banner-item user-view-more-banner-item--danger" onclick="confirmDeletion(event, <?= $userId ?>)"><i class="fa-regular fa-trash-can"></i><span>Apagar</span></button>
+                        <button type="button" class="user-view-more-banner-item user-view-more-banner-item--danger" onclick="confirmExclusaoUsuario(event, 'formDelete<?= $userId ?>', <?= htmlspecialchars(json_encode((string) ($userRow['name'] ?? ''), JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>)"><i class="fa-regular fa-trash-can"></i><span>Apagar</span></button>
                     <?php endif; ?>
                 </div>
             </div>

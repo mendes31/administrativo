@@ -74,6 +74,7 @@ final class UsersImportProfile implements ImportProfileInterface
                 return ['action' => 'skipped', 'message' => 'Usuário não encontrado.', 'key' => $keyRaw];
             }
             $payload = $this->buildCreatePayload($mapped, $emptyPolicy);
+            $payload['created_by'] = (int) ($_SESSION['user_id'] ?? 0);
             if ($dryRun) {
                 return ['action' => 'would_create', 'message' => 'Seria criado.', 'key' => $keyRaw];
             }

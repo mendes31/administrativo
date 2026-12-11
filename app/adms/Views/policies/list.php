@@ -1,5 +1,8 @@
 <?php
+use App\adms\Helpers\CSRFHelper;
 use App\adms\Helpers\FormatHelper;
+$csrfDeletePolicy = CSRFHelper::generateCSRFToken('form_delete_policy');
+include __DIR__ . '/../partials/motivo_trilha_script.php';
 ?>
 
 <style>
@@ -342,12 +345,11 @@ use App\adms\Helpers\FormatHelper;
                                                    class="btn btn-outline-info" title="Relatório de Visualização/Ciência">
                                                     <i class="fa-solid fa-chart-bar"></i>
                                                 </a>
-                                                <a href="<?php echo $_ENV['URL_ADM']; ?>delete-policy/<?php echo (int) $policy['id']; ?>"
-                                                   class="btn btn-outline-danger"
-                                                   onclick="return confirm('Tem certeza que deseja excluir esta política?');"
-                                                   title="Excluir">
-                                                    <i class="fa-solid fa-trash"></i>
-                                                </a>
+                                                <form id="formDeletePolicy<?php echo (int) $policy['id']; ?>" action="<?php echo $_ENV['URL_ADM']; ?>delete-policy" method="POST" class="d-inline">
+                                                    <input type="hidden" name="csrf_token" value="<?php echo $csrfDeletePolicy; ?>">
+                                                    <input type="hidden" name="id" value="<?php echo (int) $policy['id']; ?>">
+                                                    <button type="button" class="btn btn-outline-danger" title="Excluir" onclick="confirmDeletionComMotivo(event, 'formDeletePolicy<?php echo (int) $policy['id']; ?>', <?= htmlspecialchars(json_encode('Deseja realmente excluir a política ' . (string) ($policy['titulo'] ?? '') . '?', JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>)"><i class="fa-solid fa-trash"></i></button>
+                                                </form>
                                             <?php else: ?>
                                                 <?php if (in_array('ViewPolicy', $this->data['buttonPermission'] ?? [], true)): ?>
                                                     <a href="<?php echo $_ENV['URL_ADM']; ?>view-policy/<?php echo (int) $policy['id']; ?>"
@@ -368,12 +370,11 @@ use App\adms\Helpers\FormatHelper;
                                                     </a>
                                                 <?php endif; ?>
                                                 <?php if (!empty($this->data['isEditor']) && in_array('DeletePolicy', $this->data['buttonPermission'] ?? [], true)): ?>
-                                                    <a href="<?php echo $_ENV['URL_ADM']; ?>delete-policy/<?php echo (int) $policy['id']; ?>"
-                                                       class="btn btn-outline-danger"
-                                                       onclick="return confirm('Tem certeza que deseja excluir esta política?');"
-                                                       title="Excluir">
-                                                        <i class="fa-solid fa-trash"></i>
-                                                    </a>
+                                                    <form id="formDeletePolicy<?php echo (int) $policy['id']; ?>" action="<?php echo $_ENV['URL_ADM']; ?>delete-policy" method="POST" class="d-inline">
+                                                        <input type="hidden" name="csrf_token" value="<?php echo $csrfDeletePolicy; ?>">
+                                                        <input type="hidden" name="id" value="<?php echo (int) $policy['id']; ?>">
+                                                        <button type="button" class="btn btn-outline-danger" title="Excluir" onclick="confirmDeletionComMotivo(event, 'formDeletePolicy<?php echo (int) $policy['id']; ?>', <?= htmlspecialchars(json_encode('Deseja realmente excluir a política ' . (string) ($policy['titulo'] ?? '') . '?', JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>)"><i class="fa-solid fa-trash"></i></button>
+                                                    </form>
                                                 <?php endif; ?>
                                             <?php endif; ?>
                                         </div>
@@ -525,11 +526,11 @@ use App\adms\Helpers\FormatHelper;
 
                                                 <?php if ($canDeletePolicy): ?>
                                                     <li>
-                                                        <a class="dropdown-item text-danger"
-                                                           href="<?php echo $_ENV['URL_ADM']; ?>delete-policy/<?php echo (int)$policy['id']; ?>"
-                                                           onclick="event.stopPropagation(); return confirm('Tem certeza que deseja excluir esta política?');">
-                                                            <i class="fas fa-trash me-2"></i>Excluir
-                                                        </a>
+                                                        <form id="formDeletePolicyMobile<?php echo (int) $policy['id']; ?>" action="<?php echo $_ENV['URL_ADM']; ?>delete-policy" method="POST">
+                                                            <input type="hidden" name="csrf_token" value="<?php echo $csrfDeletePolicy; ?>">
+                                                            <input type="hidden" name="id" value="<?php echo (int) $policy['id']; ?>">
+                                                            <button type="button" class="dropdown-item text-danger" onclick="event.stopPropagation(); confirmDeletionComMotivo(event, 'formDeletePolicyMobile<?php echo (int) $policy['id']; ?>', <?= htmlspecialchars(json_encode('Deseja realmente excluir a política ' . (string) ($policy['titulo'] ?? '') . '?', JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>)"><i class="fas fa-trash me-2"></i>Excluir</button>
+                                                        </form>
                                                     </li>
                                                 <?php endif; ?>
                                             </ul>

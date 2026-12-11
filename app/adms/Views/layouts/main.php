@@ -420,7 +420,8 @@ if (isset($_SESSION['user_id'], $_SESSION['session_id'])) {
 
     <script defer src="<?php echo $_ENV['URL_ADM'] ?>public/adms/js/swal-lite.js?v=20260420-1"></script>
     <script defer src="<?php echo $_ENV['URL_ADM'] ?>public/adms/js/sbadmin.js"></script>
-    <script defer src="<?php echo $_ENV['URL_ADM'] ?>public/adms/js/script_admin.js"></script>
+    <script>window.MOTIVOS_TRILHA = <?= json_encode(\App\adms\Models\Repository\LogJustificativasRepository::MOTIVOS, JSON_UNESCAPED_UNICODE) ?>;</script>
+    <script defer src="<?php echo $_ENV['URL_ADM'] ?>public/adms/js/script_admin.js?v=20261211printok"></script>
     <?php if (!empty($_SESSION['user_id'])): ?>
     <script defer src="<?php echo $_ENV['URL_ADM'] ?>public/adms/js/context-help.js?v=20260626d"></script>
     <?php endif; ?>

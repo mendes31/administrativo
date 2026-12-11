@@ -15,13 +15,14 @@ class LogConsultaService
     /**
      * @param array<string, mixed> $filtros
      */
-    public static function registrar(string $acao, ?string $formato, array $filtros, bool $obrigatorio = false): void
+    public static function registrar(string $acao, ?string $formato, array $filtros, bool $obrigatorio = false): int
     {
         try {
             EnvLoader::loadWithTimezone();
             $usuarioId = (int) ($_SESSION['user_id'] ?? 0);
             $repo = new LogConsultasRepository();
-            $repo->insert([
+
+            return $repo->insert([
                 'usuario_id' => $usuarioId > 0 ? $usuarioId : null,
                 'acao' => $acao === 'exportacao' ? 'exportacao' : 'consulta',
                 'formato' => $formato !== null && $formato !== '' ? substr($formato, 0, 20) : null,
@@ -41,6 +42,8 @@ class LogConsultaService
                 throw $e;
             }
         }
+
+        return 0;
     }
 
     /**

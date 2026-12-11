@@ -140,6 +140,11 @@ class LogAlteracaoService
             if ($tipoOperacao === 'INSERT' && !$temDepois) {
                 continue;
             }
+            // Na alteração, chave que só existe no registro antigo não foi mexida.
+            // Quem esvazia um campo de propósito manda a chave com valor nulo.
+            if (!in_array($tipoOperacao, ['INSERT', 'DELETE'], true) && !$temDepois) {
+                continue;
+            }
 
             $antigo = $temAntes ? $dadosAntes[$campo] : null;
             $novo = $temDepois ? $dadosDepois[$campo] : null;
@@ -160,6 +165,65 @@ class LogAlteracaoService
         usort($linhas, static fn (array $a, array $b): int => strcmp($a['campo'], $b['campo']));
 
         return $linhas;
+    }
+
+    /**
+     * Linhas que a tela deve mostrar. Ignora senha e valor igual.
+     * Em alteração antiga, a ficha inteira foi gravada com o novo valor vazio;
+     * se a mesma instância também tem campo com valor novo, esses vazios saem da lista.
+     *
+     * @param list<array<string, mixed>> $detalhes
+     * @return list<array<string, mixed>>
+     */
+    public static function filtrarDetalhesExibicao(string $tipo, array $detalhes): array
+    {
+        $tipo = strtoupper(trim($tipo));
+        $visiveis = [];
+        foreach ($detalhes as $detalhe) {
+            if (!is_array($detalhe)) {
+                continue;
+            }
+            $campo = (string) ($detalhe['campo'] ?? '');
+            if ($campo === '' || self::campoSensivel($campo)) {
+                continue;
+            }
+            $anterior = $detalhe['valor_anterior'] ?? null;
+            $novo = $detalhe['valor_novo'] ?? null;
+            if ($anterior === '') {
+                $anterior = null;
+            }
+            if ($novo === '') {
+                $novo = null;
+            }
+            if (!self::valoresDiferem($anterior, $novo)) {
+                continue;
+            }
+            $detalhe['valor_anterior'] = $anterior;
+            $detalhe['valor_novo'] = $novo;
+            $visiveis[] = $detalhe;
+        }
+
+        if (!in_array($tipo, ['UPDATE', 'RECALCULO'], true)) {
+            return $visiveis;
+        }
+
+        $comNovo = 0;
+        $semNovo = 0;
+        foreach ($visiveis as $detalhe) {
+            if (($detalhe['valor_novo'] ?? null) === null) {
+                $semNovo++;
+            } else {
+                $comNovo++;
+            }
+        }
+        if ($comNovo > 0 && $semNovo >= 8 && $semNovo > ($comNovo * 3)) {
+            $visiveis = array_values(array_filter(
+                $visiveis,
+                static fn (array $detalhe): bool => ($detalhe['valor_novo'] ?? null) !== null
+            ));
+        }
+
+        return $visiveis;
     }
 
     /**

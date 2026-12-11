@@ -13,6 +13,12 @@ $notifyDeps = $this->data['notify_departments'] ?? [];
                 <h2 class="mt-3 text-primary fw-bold mb-0 mobile-hide-page-title" style="font-size: 1.7rem; letter-spacing: -1px;">
                     Editar Política Interna
                 </h2>
+                <?php
+                $log_resumo = $this->data['log_resumo'] ?? [];
+                $log_btn_class = 'btn btn-outline-secondary btn-sm';
+                $log_titulo = (string) ($policy['titulo'] ?? '');
+                include __DIR__ . '/../partials/button_log_alteracoes.php';
+                ?>
                 <nav aria-label="breadcrumb" class="ms-md-auto mt-2 mt-md-0 mobile-hide-breadcrumb">
                     <ol class="breadcrumb mb-0 mobile-hide-breadcrumb">
                         <li class="breadcrumb-item">
@@ -30,7 +36,7 @@ $notifyDeps = $this->data['notify_departments'] ?? [];
                 <div class="card-body p-4">
                     <?php include './app/adms/Views/partials/alerts.php'; ?>
 
-                    <form method="POST" enctype="multipart/form-data" style="max-width: 700px; margin: 0 auto;">
+                    <form method="POST" enctype="multipart/form-data" class="js-assinatura-eletronica" style="max-width: 700px; margin: 0 auto;" data-assinatura-pergunta="<?= htmlspecialchars('Deseja realmente salvar a alteração da política ' . (string) ($policy['titulo'] ?? '') . '?', ENT_QUOTES, 'UTF-8') ?>">
                         <input type="hidden" name="csrf_token" value="<?php echo CSRFHelper::generateCSRFToken('update_policy'); ?>">
 
                         <div class="row g-3 mb-3" style="margin-bottom: 2.5rem !important;">

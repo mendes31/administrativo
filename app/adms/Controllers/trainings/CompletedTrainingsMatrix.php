@@ -8,7 +8,7 @@ use App\adms\Models\Repository\TrainingsRepository;
 use App\adms\Models\Repository\TrainingApplicationsRepository;
 use App\adms\Models\Repository\LogAlteracoesRepository;
 use App\adms\Models\Repository\LogJustificativasRepository;
-use App\adms\Models\Repository\LoginRepository;
+use App\adms\Models\Services\SensitiveActionService;
 use App\adms\Models\Repository\PagesRoutesRepository;
 use App\adms\Models\Services\LogAlteracaoService;
 use App\adms\Controllers\Services\PageLayoutService;
@@ -317,8 +317,9 @@ class CompletedTrainingsMatrix
 
         $applicationId = $_POST['application_id'] ?? null;
         $motivoCodigo = trim((string) ($_POST['motivo_codigo'] ?? ''));
-        $justificativa = trim($_POST['justificativa'] ?? '');
-        $password = $_POST['password'] ?? '';
+        $justificativa = trim((string) ($_POST['justificativa'] ?? $_POST['motivo_texto'] ?? ''));
+        $password = (string) ($_POST['password'] ?? '');
+        unset($_POST['password']);
 
         // Validações
         if (!$applicationId || !is_numeric($applicationId)) {
@@ -326,28 +327,9 @@ class CompletedTrainingsMatrix
             exit;
         }
 
-        $erroMotivo = \App\adms\Models\Repository\LogJustificativasRepository::motivoValido($motivoCodigo, $justificativa);
-        if ($erroMotivo !== null) {
-            echo json_encode(['success' => false, 'message' => $erroMotivo]);
-            exit;
-        }
-
-        if (empty($password)) {
-            echo json_encode(['success' => false, 'message' => 'Senha é obrigatória']);
-            exit;
-        }
-
-        // Validar senha do usuário
-        $loginRepo = new LoginRepository();
-        $user = $loginRepo->getUser($_SESSION['user_username'] ?? '');
-        
-        if (!$user) {
-            echo json_encode(['success' => false, 'message' => 'Usuário não encontrado']);
-            exit;
-        }
-
-        if (!password_verify($password, $user['password'])) {
-            echo json_encode(['success' => false, 'message' => 'Senha incorreta']);
+        $assinatura = SensitiveActionService::validarAssinatura($motivoCodigo, $justificativa, $password);
+        if (!$assinatura['success']) {
+            echo json_encode(['success' => false, 'message' => $assinatura['message']]);
             exit;
         }
 
@@ -419,34 +401,18 @@ class CompletedTrainingsMatrix
 
         $applicationId = $_POST['application_id'] ?? null;
         $motivoCodigo = trim((string) ($_POST['motivo_codigo'] ?? ''));
-        $justificativa = trim($_POST['justificativa'] ?? '');
-        $password = $_POST['password'] ?? '';
+        $justificativa = trim((string) ($_POST['justificativa'] ?? $_POST['motivo_texto'] ?? ''));
+        $password = (string) ($_POST['password'] ?? '');
+        unset($_POST['password']);
 
         if (!$applicationId || !is_numeric($applicationId)) {
             echo json_encode(['success' => false, 'message' => 'ID da aplicação não informado']);
             exit;
         }
 
-        $erroMotivo = \App\adms\Models\Repository\LogJustificativasRepository::motivoValido($motivoCodigo, $justificativa);
-        if ($erroMotivo !== null) {
-            echo json_encode(['success' => false, 'message' => $erroMotivo]);
-            exit;
-        }
-
-        if ($password === '') {
-            echo json_encode(['success' => false, 'message' => 'Senha é obrigatória']);
-            exit;
-        }
-
-        $loginRepo = new LoginRepository();
-        $user = $loginRepo->getUser($_SESSION['user_username'] ?? '');
-        if (!$user) {
-            echo json_encode(['success' => false, 'message' => 'Usuário não encontrado']);
-            exit;
-        }
-
-        if (!password_verify($password, $user['password'])) {
-            echo json_encode(['success' => false, 'message' => 'Senha incorreta']);
+        $assinatura = SensitiveActionService::validarAssinatura($motivoCodigo, $justificativa, $password);
+        if (!$assinatura['success']) {
+            echo json_encode(['success' => false, 'message' => $assinatura['message']]);
             exit;
         }
 

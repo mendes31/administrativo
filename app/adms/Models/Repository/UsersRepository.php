@@ -1019,9 +1019,9 @@ class UsersRepository extends DbConnection
                 $data['image'] = 'icon_user.png';
             }
             $sql = 'INSERT INTO adms_users (
-                name, email, email_pessoal, username, cpf, celular, user_department_id, user_position_id, immediate_supervisor_id, adms_work_shift_id, password, status, bloqueado, tentativas_login, senha_nunca_expira, modificar_senha_proximo_logon, enviar_boas_vindas_email, enviar_boas_vindas_whatsapp, created_at, image, data_nascimento, data_admissao, sexo, filhos, estado_civil, escolaridade, raca, empresa_contratante, user_branch_id, matricula, pais_residencia_iso, endereco, numero_endereco, complemento_endereco, bairro, cep, municipio, uf, super_usuario
+                name, email, email_pessoal, username, cpf, celular, user_department_id, user_position_id, immediate_supervisor_id, adms_work_shift_id, password, status, bloqueado, tentativas_login, senha_nunca_expira, modificar_senha_proximo_logon, enviar_boas_vindas_email, enviar_boas_vindas_whatsapp,                 created_at, created_by, image, data_nascimento, data_admissao, sexo, filhos, estado_civil, escolaridade, raca, empresa_contratante, user_branch_id, matricula, pais_residencia_iso, endereco, numero_endereco, complemento_endereco, bairro, cep, municipio, uf, super_usuario
             ) VALUES (
-                :name, :email, :email_pessoal, :username, :cpf, :celular, :user_department_id, :user_position_id, :immediate_supervisor_id, :adms_work_shift_id, :password, :status, :bloqueado, :tentativas_login, :senha_nunca_expira, :modificar_senha_proximo_logon, :enviar_boas_vindas_email, :enviar_boas_vindas_whatsapp, :created_at, :image, :data_nascimento, :data_admissao, :sexo, :filhos, :estado_civil, :escolaridade, :raca, :empresa_contratante, :user_branch_id, :matricula, :pais_residencia_iso, :endereco, :numero_endereco, :complemento_endereco, :bairro, :cep, :municipio, :uf, :super_usuario
+                :name, :email, :email_pessoal, :username, :cpf, :celular, :user_department_id, :user_position_id, :immediate_supervisor_id, :adms_work_shift_id, :password, :status, :bloqueado, :tentativas_login, :senha_nunca_expira, :modificar_senha_proximo_logon, :enviar_boas_vindas_email, :enviar_boas_vindas_whatsapp, :created_at, :created_by, :image, :data_nascimento, :data_admissao, :sexo, :filhos, :estado_civil, :escolaridade, :raca, :empresa_contratante, :user_branch_id, :matricula, :pais_residencia_iso, :endereco, :numero_endereco, :complemento_endereco, :bairro, :cep, :municipio, :uf, :super_usuario
             )';
             $stmt = $this->getConnection()->prepare($sql);
             $stmt->bindValue(':name', $data['name'], PDO::PARAM_STR);
@@ -1049,6 +1049,9 @@ class UsersRepository extends DbConnection
             $stmt->bindValue(':enviar_boas_vindas_email', !empty($data['enviar_boas_vindas_email']) ? 1 : 0, PDO::PARAM_INT);
             $stmt->bindValue(':enviar_boas_vindas_whatsapp', !empty($data['enviar_boas_vindas_whatsapp']) ? 1 : 0, PDO::PARAM_INT);
             $stmt->bindValue(':created_at', date("Y-m-d H:i:s"));
+            $criadorInformado = (int) ($data['created_by'] ?? 0);
+            $criadorId = $criadorInformado > 0 ? $criadorInformado : (int) ($_SESSION['user_id'] ?? 0);
+            $stmt->bindValue(':created_by', $criadorId > 0 ? $criadorId : null, $criadorId > 0 ? PDO::PARAM_INT : PDO::PARAM_NULL);
             $stmt->bindValue(':image', $data['image'] ?? null, PDO::PARAM_STR);
             $stmt->bindValue(':data_nascimento', $data['data_nascimento'] ?? null, PDO::PARAM_STR);
             $stmt->bindValue(':data_admissao', $data['data_admissao'] ?? null, PDO::PARAM_STR);
@@ -1124,6 +1127,15 @@ class UsersRepository extends DbConnection
             $stmt->bindValue(':super_usuario', !empty($data['super_usuario']) ? 1 : 0, PDO::PARAM_INT);
             $stmt->execute();
             $novoId = $this->getConnection()->lastInsertId();
+            if ($novoId && $criadorId <= 0) {
+                $criadorId = (int) $novoId;
+                $ajustaCriador = $this->getConnection()->prepare(
+                    'UPDATE adms_users SET created_by = :criador WHERE id = :id'
+                );
+                $ajustaCriador->bindValue(':criador', $criadorId, PDO::PARAM_INT);
+                $ajustaCriador->bindValue(':id', $criadorId, PDO::PARAM_INT);
+                $ajustaCriador->execute();
+            }
             // Log de inserção
             if ($novoId) {
                 $dadosDepois = [
@@ -1145,11 +1157,12 @@ class UsersRepository extends DbConnection
                     'escolaridade' => $data['escolaridade'] ?? null,
                     'raca' => $data['raca'] ?? null,
                     'empresa_contratante' => $data['empresa_contratante'] ?? null,
+                    'created_by' => $criadorId,
                 ];
                 \App\adms\Models\Services\LogAlteracaoService::registrarAlteracao(
                     'adms_users',
                     $novoId,
-                    $_SESSION['user_id'] ?? 0,
+                    $criadorId,
                     'insert',
                     [],
                     $dadosDepois
@@ -1181,6 +1194,21 @@ class UsersRepository extends DbConnection
      * @param array $data Dados atualizados do usuário, incluindo `id`, `name`, `email`, `username`, e opcionalmente `password`.
      * @return bool `true` se a atualização foi bem-sucedida ou `false` em caso de erro.
      */
+    /**
+     * Colunas da ficha que entram na comparação. Cada uma que mudou grava valor anterior e valor novo.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    private function linhasTrilhaUsuario(array $row): array
+    {
+        foreach (['id', 'created_at', 'updated_at', 'created_by', 'dep_name', 'pos_name', 'work_shift_description', 'supervisor_name', 'password'] as $coluna) {
+            unset($row[$coluna]);
+        }
+
+        return $row;
+    }
+
     public function updateUser(array $data): bool
     {
         try {
@@ -1649,41 +1677,23 @@ class UsersRepository extends DbConnection
                     }
                 }
 
-                // Monta os dados depois da alteração (agora com todos os campos relevantes)
-                $dadosDepois = [
-                    'id' => $data['id'],
-                    'name' => $data['name'],
-                    'email' => $data['email'],
-                    'username' => $data['username'],
-                    'user_department_id' => $data['user_department_id'],
-                    'user_position_id' => $data['user_position_id'],
-                    'adms_work_shift_id' => array_key_exists('adms_work_shift_id', $data)
-                        ? $this->normalizeOptionalAdmsWorkShiftId($data['adms_work_shift_id'])
-                        : ($dadosAntes['adms_work_shift_id'] ?? null),
-                    'status' => $data['status'] ?? $dadosAntes['status'] ?? null,
-                    'bloqueado' => $data['bloqueado'] ?? $dadosAntes['bloqueado'] ?? null,
-                    'tentativas_login' => isset($data['tentativas_login']) ? $data['tentativas_login'] : ($dadosAntes['tentativas_login'] ?? null),
-                    'senha_nunca_expira' => $data['senha_nunca_expira'] ?? $dadosAntes['senha_nunca_expira'] ?? null,
-                    'modificar_senha_proximo_logon' => $data['modificar_senha_proximo_logon'] ?? $dadosAntes['modificar_senha_proximo_logon'] ?? null,
-                    'super_usuario' => array_key_exists('super_usuario', $data)
-                        ? (!empty($data['super_usuario']) ? 1 : 0)
-                        : ($dadosAntes['super_usuario'] ?? null),
-                    'sexo' => array_key_exists('sexo', $data) ? $data['sexo'] : ($dadosAntes['sexo'] ?? null),
-                    'filhos' => array_key_exists('filhos', $data) ? $data['filhos'] : ($dadosAntes['filhos'] ?? null),
-                    'estado_civil' => array_key_exists('estado_civil', $data) ? $data['estado_civil'] : ($dadosAntes['estado_civil'] ?? null),
-                    'escolaridade' => array_key_exists('escolaridade', $data) ? $data['escolaridade'] : ($dadosAntes['escolaridade'] ?? null),
-                    'raca' => array_key_exists('raca', $data) ? $data['raca'] : ($dadosAntes['raca'] ?? null),
-                    'empresa_contratante' => array_key_exists('empresa_contratante', $data) ? $data['empresa_contratante'] : ($dadosAntes['empresa_contratante'] ?? null),
-                    'user_branch_id' => array_key_exists('user_branch_id', $data) ? $data['user_branch_id'] : ($dadosAntes['user_branch_id'] ?? null),
-                    'pais_residencia_iso' => array_key_exists('pais_residencia_iso', $data) ? $data['pais_residencia_iso'] : ($dadosAntes['pais_residencia_iso'] ?? null),
-                ];
+                $depoisBruto = $this->getUser((int) $data['id']);
+                $usuarioTrilha = (int) ($_SESSION['user_id'] ?? 0);
                 \App\adms\Models\Services\LogAlteracaoService::registrarAlteracao(
                     'adms_users',
                     $data['id'],
-                    $_SESSION['user_id'] ?? 0,
+                    $usuarioTrilha,
                     'update',
-                    $dadosAntes,
-                    $dadosDepois
+                    $this->linhasTrilhaUsuario(is_array($dadosAntes) ? $dadosAntes : []),
+                    $this->linhasTrilhaUsuario(is_array($depoisBruto) ? $depoisBruto : [])
+                );
+                (new \App\adms\Models\Repository\LogJustificativasRepository())->exigirEVincular(
+                    'adms_users',
+                    (int) $data['id'],
+                    $usuarioTrilha,
+                    (string) ($data['motivo_codigo'] ?? ''),
+                    (string) ($data['motivo_texto'] ?? ''),
+                    ($data['senha_confirmada'] ?? '') === '1'
                 );
                 
                 // Invalidar cache de getAllUsersSelect
@@ -2217,7 +2227,7 @@ class UsersRepository extends DbConnection
      * @param int $id ID do usuário a ser deletado.
      * @return bool `true` se o usuário foi deletado com sucesso ou `false` em caso de erro.
      */
-    public function deleteUser(int $id): bool
+    public function deleteUser(int $id, string $motivoCodigo = '', string $motivoTexto = '', bool $senhaConfirmada = false): bool
     {
         $conn = $this->getConnection();
         $transacaoPropria = false;
@@ -2274,13 +2284,22 @@ class UsersRepository extends DbConnection
                     ]);
                 }
                 // Log de exclusão
+                $usuarioTrilha = (int) ($_SESSION['user_id'] ?? 0);
                 \App\adms\Models\Services\LogAlteracaoService::registrarAlteracao(
                     'adms_users',
                     $id,
-                    $_SESSION['user_id'] ?? 0,
+                    $usuarioTrilha,
                     'delete',
                     $dadosAntes ?: [],
                     []
+                );
+                (new \App\adms\Models\Repository\LogJustificativasRepository())->exigirEVincular(
+                    'adms_users',
+                    $id,
+                    $usuarioTrilha,
+                    $motivoCodigo,
+                    $motivoTexto,
+                    $senhaConfirmada
                 );
 
                 if ($transacaoPropria && $conn->inTransaction()) {

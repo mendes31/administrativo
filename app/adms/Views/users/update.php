@@ -29,6 +29,10 @@ use App\adms\Helpers\CSRFHelper;
                     if (in_array('ViewUser', $this->data['buttonPermission'] ?? [], true) && $id !== '') {
                         echo "<a href='{$_ENV['URL_ADM']}view-user/$id' class='btn btn-primary btn-sm' title='Visualizar'><i class='fa-regular fa-eye'></i><span class='d-none d-md-inline'> Visualizar</span></a> ";
                     }
+                    $log_resumo = $this->data['log_resumo'] ?? [];
+                    $log_btn_class = 'btn btn-outline-secondary btn-sm';
+                    $log_titulo = (string) ($this->data['form']['name'] ?? '');
+                    include __DIR__ . '/../partials/button_log_alteracoes.php';
                 ?>
                 </div>
             </div>
@@ -37,7 +41,7 @@ use App\adms\Helpers\CSRFHelper;
         <div class="card-body">
             <?php include './app/adms/Views/partials/alerts.php'; ?>
 
-            <form action="" method="POST" class="row g-3" enctype="multipart/form-data" id="formUpdateUser" novalidate>
+            <form action="" method="POST" class="row g-3 js-assinatura-eletronica" enctype="multipart/form-data" id="formUpdateUser" novalidate data-assinatura-pergunta="<?= htmlspecialchars('Deseja realmente salvar a alteração do usuário ' . (string) ($this->data['form']['name'] ?? '') . '?', ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="csrf_token" value="<?php echo CSRFHelper::generateCSRFToken('form_update_user'); ?>">
                 <input type="hidden" name="id" id="id" value="<?php echo htmlspecialchars((string)($this->data['form']['id'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
 

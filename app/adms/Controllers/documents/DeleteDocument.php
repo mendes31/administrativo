@@ -63,7 +63,18 @@ class DeleteDocument
         }
 
         // Tentar excluir o documento
-        $result = $deleteDocument->deleteDocument($this->data['form']['id']);
+        $motivoCodigo = trim((string) ($this->data['form']['motivo_codigo'] ?? ''));
+        $motivoTexto = trim((string) ($this->data['form']['motivo_texto'] ?? ''));
+        $password = (string) ($this->data['form']['password'] ?? '');
+        unset($this->data['form']['password']);
+        $assinatura = \App\adms\Models\Services\SensitiveActionService::validarAssinatura($motivoCodigo, $motivoTexto, $password);
+        if (!$assinatura['success']) {
+            $_SESSION['error'] = $assinatura['message'];
+            header("Location: {$_ENV['URL_ADM']}list-documents");
+            return;
+        }
+
+        $result = $deleteDocument->deleteDocument((int) $this->data['form']['id'], $motivoCodigo, $motivoTexto, true);
 
         // Verificar se a exclusão foi bem-sucedida
         if ($result) {

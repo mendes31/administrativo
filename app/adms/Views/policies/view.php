@@ -1,6 +1,9 @@
 <?php
+use App\adms\Helpers\CSRFHelper;
 /** @var array $policy */
 $policy = $this->data['policy'] ?? [];
+$csrfDeletePolicy = CSRFHelper::generateCSRFToken('form_delete_policy');
+include __DIR__ . '/../partials/motivo_trilha_script.php';
 ?>
 
 <div class="container-fluid px-4">
@@ -74,11 +77,13 @@ $policy = $this->data['policy'] ?? [];
                 include __DIR__ . '/../partials/button_log_alteracoes.php';
                 ?>
                 <?php if (in_array('DeletePolicy', $this->data['buttonPermission'] ?? [], true)): ?>
-                    <a href="<?php echo $_ENV['URL_ADM']; ?>delete-policy/<?php echo (int) ($policy['id'] ?? 0); ?>"
-                       class="btn btn-danger btn-sm mb-1"
-                       onclick="return confirm('Tem certeza que deseja excluir esta política?');">
-                        <i class="fas fa-trash me-1"></i>Excluir
-                    </a>
+                    <form id="formDeletePolicy<?php echo (int) ($policy['id'] ?? 0); ?>" action="<?php echo $_ENV['URL_ADM']; ?>delete-policy" method="POST" class="d-inline">
+                        <input type="hidden" name="csrf_token" value="<?php echo $csrfDeletePolicy; ?>">
+                        <input type="hidden" name="id" value="<?php echo (int) ($policy['id'] ?? 0); ?>">
+                        <button type="button" class="btn btn-danger btn-sm mb-1" onclick="confirmDeletionComMotivo(event, 'formDeletePolicy<?php echo (int) ($policy['id'] ?? 0); ?>', <?= htmlspecialchars(json_encode('Deseja realmente excluir a política ' . (string) ($policy['titulo'] ?? '') . '?', JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>)">
+                            <i class="fas fa-trash me-1"></i>Excluir
+                        </button>
+                    </form>
                 <?php endif; ?>
                 <a href="<?php echo $_ENV['URL_ADM']; ?>list-policies" class="btn btn-secondary btn-sm mb-1 d-none d-md-inline-block">
                     <i class="fas fa-arrow-left me-1"></i>Voltar

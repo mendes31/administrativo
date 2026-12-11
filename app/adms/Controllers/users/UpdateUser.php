@@ -158,6 +158,13 @@ class UpdateUser
         $this->data = array_merge($this->data, $pageLayoutService->configurePageElements($pageElements));
 
         $targetId = (int)($this->data['form']['id'] ?? 0);
+        if ($targetId > 0) {
+            $this->data['log_resumo'] = \App\adms\Models\Services\LogResumoService::getResumo(
+                'adms_users',
+                $targetId,
+                $_ENV['URL_ADM'] . 'update-user/' . $targetId
+            );
+        }
         $sessionUid = (int)($_SESSION['user_id'] ?? 0);
         $this->data['editing_own_user'] = $targetId > 0 && $targetId === $sessionUid;
         $this->data['can_manage_super_usuario_for_this_user'] = UserAccessHelper::canManageSuperUsuarioForOthers()
@@ -179,6 +186,9 @@ class UpdateUser
      */
     private function editUser(): void 
     {
+        $senhaAssinatura = (string) ($this->data['form']['password'] ?? '');
+        unset($this->data['form']['password']);
+
         if (array_key_exists('adms_work_shift_id', $this->data['form'])) {
             $ws = $this->data['form']['adms_work_shift_id'];
             $this->data['form']['adms_work_shift_id'] = ($ws !== null && $ws !== '' && $ws !== false) ? $ws : null;
@@ -213,6 +223,14 @@ class UpdateUser
             $this->data['errors'],
             $educationService->validateRows($educationRows, $educationFiles)
         );
+        $assinatura = \App\adms\Models\Services\SensitiveActionService::validarAssinatura(
+            trim((string) ($this->data['form']['motivo_codigo'] ?? '')),
+            trim((string) ($this->data['form']['motivo_texto'] ?? '')),
+            $senhaAssinatura
+        );
+        if (!$assinatura['success']) {
+            $this->data['errors'][] = $assinatura['message'];
+        }
 
         // Acessa o IF quando existir campo com dados incorretos
         if (!empty($this->data['errors'])) {
@@ -322,6 +340,7 @@ class UpdateUser
             : $oldSuperFlag;
 
         $this->data['form'] = $form;
+        $this->data['form']['senha_confirmada'] = '1';
         $result = $userUpdate->updateUser($this->data['form']);
 
         // Forçar logout se admin inativar ou bloquear o usuário

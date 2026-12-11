@@ -649,6 +649,12 @@ class PoliciesRepository extends DbConnection
      */
     public function updatePolicy(int $id, array $data): bool
     {
+        $conn = $this->getConnection();
+        $transacaoPropria = !$conn->inTransaction();
+        if ($transacaoPropria) {
+            $conn->beginTransaction();
+        }
+        try {
         $sql = "UPDATE adms_policies 
                 SET titulo = :titulo, conteudo = :conteudo, resumo = :resumo, categoria = :categoria,
                     categoria_id = :categoria_id, department_id = :department_id,
@@ -689,17 +695,40 @@ class PoliciesRepository extends DbConnection
                     $oldData,
                     $newData
                 );
+                (new LogJustificativasRepository())->exigirEVincular(
+                    'adms_policies',
+                    $id,
+                    $usuarioId,
+                    (string) ($data['motivo_codigo'] ?? ''),
+                    (string) ($data['motivo_texto'] ?? ''),
+                    ($data['senha_confirmada'] ?? '') === '1'
+                );
             }
+        }
+        if ($transacaoPropria && $conn->inTransaction()) {
+            $conn->commit();
         }
 
         return $ok;
+        } catch (\Throwable $e) {
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->rollBack();
+            }
+            throw $e;
+        }
     }
 
     /**
      * Excluir política
      */
-    public function deletePolicy(int $id): bool
+    public function deletePolicy(int $id, string $motivoCodigo = '', string $motivoTexto = '', bool $senhaConfirmada = false): bool
     {
+        $conn = $this->getConnection();
+        $transacaoPropria = !$conn->inTransaction();
+        if ($transacaoPropria) {
+            $conn->beginTransaction();
+        }
+        try {
         $oldData = $this->getPolicyById($id);
         $sql = "DELETE FROM adms_policies WHERE id = :id";
         $stmt = $this->getConnection()->prepare($sql);
@@ -717,9 +746,26 @@ class PoliciesRepository extends DbConnection
                 $oldData,
                 []
             );
+            (new LogJustificativasRepository())->exigirEVincular(
+                'adms_policies',
+                $id,
+                $usuarioId,
+                $motivoCodigo,
+                $motivoTexto,
+                $senhaConfirmada
+            );
+        }
+        if ($transacaoPropria && $conn->inTransaction()) {
+            $conn->commit();
         }
 
         return $deleted;
+        } catch (\Throwable $e) {
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->rollBack();
+            }
+            throw $e;
+        }
     }
 
     /**

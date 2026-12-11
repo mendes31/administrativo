@@ -4,6 +4,7 @@ use App\adms\Helpers\CSRFHelper;
 
 // Gera o token CSRF para proteger o formulário de deleção
 $csrf_token = CSRFHelper::generateCSRFToken('form_delete_document');
+include __DIR__ . '/../partials/motivo_trilha_script.php';
 
 ?>
 
@@ -57,7 +58,7 @@ $csrf_token = CSRFHelper::generateCSRFToken('form_delete_document');
                         <input type="hidden" name="id" id="id" value="<?php echo ($this->data['document']['id'] ?? ''); ?>">
 
                         <!-- Botão para submeter o formulário -->
-                        <button type="submit" class="btn btn-danger btn-sm me-1 mb-1" onclick="confirmDeletion(event, <?php echo ($this->data['document']['id'] ?? ''); ?>)"><i class="fa-regular fa-trash-can"></i> Apagar</button>
+                        <button type="button" class="btn btn-danger btn-sm me-1 mb-1" onclick="confirmDeletionComMotivo(event, 'formDelete<?php echo ($this->data['document']['id'] ?? ''); ?>', <?= htmlspecialchars(json_encode('Deseja realmente excluir o documento ' . ($this->data['document']['cod_doc'] ?? '') . ' — ' . ($this->data['document']['name_doc'] ?? '') . '?', JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8') ?>)"><i class="fa-regular fa-trash-can"></i> Apagar</button>
 
                     </form>
                 <?php } ?>

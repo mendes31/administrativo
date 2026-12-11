@@ -208,7 +208,12 @@ class DocumentsRepository extends DbConnection
      */
     public function updateDocument(array $data): bool
     {
+        $conn = $this->getConnection();
+        $transacaoPropria = !$conn->inTransaction();
         try {
+            if ($transacaoPropria) {
+                $conn->beginTransaction();
+            }
             // Recuperar dados antigos antes da atualização
             $oldData = $this->getDocument($data['id']);
             
@@ -256,10 +261,24 @@ class DocumentsRepository extends DbConnection
                     $oldData,
                     $newData
                 );
+                (new LogJustificativasRepository())->exigirEVincular(
+                    'adms_documents',
+                    (int) $data['id'],
+                    (int) $usuarioId,
+                    (string) ($data['motivo_codigo'] ?? ''),
+                    (string) ($data['motivo_texto'] ?? ''),
+                    ($data['senha_confirmada'] ?? '') === '1'
+                );
+            }
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->commit();
             }
 
             return $result;
         } catch (Exception $e) {
+            if (isset($transacaoPropria, $conn) && $transacaoPropria && $conn->inTransaction()) {
+                $conn->rollBack();
+            }
             // Gerar log de erro
             GenerateLog::generateLog("error", "Documento não editado.", ['id' => $data['id'], 'error' => $e->getMessage()]);
 
@@ -275,9 +294,14 @@ class DocumentsRepository extends DbConnection
      * @param int $id ID do documento a ser deletado.
      * @return bool `true` se o documento foi deletado com sucesso ou `false` em caso de erro.
      */
-        public function deleteDocument(int $id): bool
+        public function deleteDocument(int $id, string $motivoCodigo = '', string $motivoTexto = '', bool $senhaConfirmada = false): bool
     {
+        $conn = $this->getConnection();
+        $transacaoPropria = !$conn->inTransaction();
         try {
+            if ($transacaoPropria) {
+                $conn->beginTransaction();
+            }
             // Recuperar dados antes da exclusão
             $oldData = $this->getDocument($id);
            
@@ -305,7 +329,18 @@ class DocumentsRepository extends DbConnection
                         $oldData,
                         []
                     );
+                    (new LogJustificativasRepository())->exigirEVincular(
+                        'adms_documents',
+                        $id,
+                        (int) $usuarioId,
+                        $motivoCodigo,
+                        $motivoTexto,
+                        $senhaConfirmada
+                    );
                 }
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->commit();
+            }
                 
                 return true;
             } else {
@@ -315,6 +350,9 @@ class DocumentsRepository extends DbConnection
                 return false;
             }
         } catch (Exception $e) {
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->rollBack();
+            }
             // Gerar log de erro
             GenerateLog::generateLog("error", "Documento não apagado.", ['id' => $id, 'error' => $e->getMessage()]);
 

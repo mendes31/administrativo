@@ -48,7 +48,7 @@ use App\adms\Helpers\CSRFHelper;
 
             <?php include './app/adms/Views/partials/alerts.php'; ?>
 
-            <form action="" method="POST" class="row g-3">
+            <form action="" method="POST" class="row g-3 js-assinatura-eletronica" data-assinatura-pergunta="<?= htmlspecialchars('Deseja realmente salvar a alteração do documento ' . (string) ($this->data['form']['name'] ?? $this->data['form']['name_doc'] ?? '') . '?', ENT_QUOTES, 'UTF-8') ?>">
 
                 <input type="hidden" name="csrf_token" value="<?php echo CSRFHelper::generateCSRFToken('form_update_page'); ?>">
 

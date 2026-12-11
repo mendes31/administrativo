@@ -3,6 +3,7 @@
 namespace App\adms\Controllers\logs;
 
 use App\adms\Models\Repository\LogAlteracoesRepository;
+use App\adms\Models\Services\LogAlteracaoService;
 use App\adms\Models\Repository\LogAlteracoesDetalhesRepository;
 use App\adms\Models\Repository\LogJustificativasRepository;
 use App\adms\Views\Services\LoadViewService;
@@ -24,7 +25,10 @@ class ViewLogAlteracao
             exit;
         }
         $this->data['log'] = $log;
-        $this->data['detalhes'] = $detalheRepo->getByLogAlteracaoId($id);
+        $this->data['detalhes'] = LogAlteracaoService::filtrarDetalhesExibicao(
+            (string) ($log['tipo_operacao'] ?? ''),
+            $detalheRepo->getByLogAlteracaoId($id)
+        );
         $this->data['justificativa'] = $justRepo->getByLogAlteracaoId($id);
         $pageElements = [
             'title_head' => 'Detalhes da Modificação',

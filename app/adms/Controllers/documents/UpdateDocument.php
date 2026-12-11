@@ -114,9 +114,20 @@ class UpdateDocument
      */
     private function editDocument(): void
     {
+        $senhaAssinatura = (string) ($this->data['form']['password'] ?? '');
+        unset($this->data['form']['password']);
+
         // Validar os dados do formulário
         $validationPage = new ValidationPageService();
         $this->data['errors'] = $validationPage->validate($this->data['form']);
+        $assinatura = \App\adms\Models\Services\SensitiveActionService::validarAssinatura(
+            trim((string) ($this->data['form']['motivo_codigo'] ?? '')),
+            trim((string) ($this->data['form']['motivo_texto'] ?? '')),
+            $senhaAssinatura
+        );
+        if (!$assinatura['success']) {
+            $this->data['errors'][] = $assinatura['message'];
+        }
 
         // Se houver erros de validação, recarregar a visualização
         if (!empty($this->data['errors'])) {
@@ -126,6 +137,7 @@ class UpdateDocument
 
         // Atualizar o documento
         $documentUpdate = new DocumentsRepository();
+        $this->data['form']['senha_confirmada'] = '1';
         $result = $documentUpdate->updateDocument($this->data['form']);
 
         // Verificar o resultado da atualização

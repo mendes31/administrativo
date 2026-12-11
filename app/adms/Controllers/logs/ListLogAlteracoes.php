@@ -16,7 +16,12 @@ use App\adms\Models\Repository\CrmCustomFieldsRepository;
 use App\adms\Models\Repository\CrmDocumentsRepository;
 use App\adms\Models\Repository\CompetencyMatrixRepository;
 use App\adms\Models\Repository\LogAlteracoesRepository;
+use App\adms\Models\Repository\LogJustificativasRepository;
+use App\adms\Models\Services\LogAlteracaoService;
+use App\adms\Models\Services\LogCampoRotulo;
+use App\adms\Models\Services\LogValorReferencia;
 use App\adms\Models\Services\LogConsultaService;
+use App\adms\Controllers\Services\RequestHelper;
 use App\adms\Models\Repository\RoomBookingSlotHoldRepository;
 use App\adms\Models\Repository\LogAlteracoesDetalhesRepository;
 use App\adms\Models\Repository\TimelineRepository;
@@ -33,6 +38,148 @@ class ListLogAlteracoes
 {
     private array|string|null $data = null;
     private int $limitResult = 10;
+
+    /**
+     * Instâncias de um cadastro para o quadro "Log de modificações".
+     * Usa a mesma permissão da listagem geral.
+     */
+    public function instancias(): void
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        $tabela = trim((string) ($_GET['tabela'] ?? ''));
+        $objetoId = trim((string) ($_GET['objeto_id'] ?? ''));
+        if (!preg_match('/^[a-z0-9_]{1,64}$/', $tabela) || !preg_match('/^\d+$/', $objetoId)) {
+            echo json_encode(['success' => false, 'message' => 'Cadastro não informado.']);
+            return;
+        }
+
+        $repo = new LogAlteracoesRepository();
+        $pacote = $repo->listarInstanciasDoObjeto($tabela, $objetoId, 200);
+        $linhas = $pacote['linhas'];
+        $ids = array_map(static fn (array $linha): int => (int) $linha['id'], $linhas);
+        $detalhes = (new LogAlteracoesDetalhesRepository())->getByLogIds($ids);
+        $justificativas = (new LogJustificativasRepository())->listarPorLogs($ids);
+
+        $detalhesPorLog = [];
+        foreach ($detalhes as $detalhe) {
+            $logId = (int) ($detalhe['log_alteracao_id'] ?? 0);
+            $detalhesPorLog[$logId][] = $detalhe;
+        }
+
+        $criadoEm = null;
+        $criadoPor = null;
+        foreach ($linhas as $linha) {
+            if (strtoupper((string) $linha['tipo_operacao']) === 'INSERT') {
+                $criadoEm = (string) $linha['data_alteracao'];
+                $criadoPor = $this->nomeAutorInstancia($linha);
+                break;
+            }
+        }
+        if ($criadoEm === null) {
+            $criadoEm = $repo->dataCriacaoDoCadastro($tabela, (int) $objetoId);
+        }
+        if ($criadoPor === null) {
+            $criadoPor = $repo->autorCriacaoDoCadastro($tabela, (int) $objetoId);
+        }
+        if ($criadoPor === null && $criadoEm !== null) {
+            $criadoPor = 'Não registrado';
+        }
+
+        $inicio = $pacote['total'] - count($linhas) + 1;
+        $instancias = [];
+        foreach ($linhas as $indice => $linha) {
+            $id = (int) $linha['id'];
+            $justificativa = $justificativas[$id] ?? null;
+            $instancias[] = [
+                'id' => $id,
+                'numero' => $inicio + $indice,
+                'operacao' => strtoupper((string) $linha['tipo_operacao']),
+                'atualizado_em' => (string) $linha['data_alteracao'],
+                'atualizado_por' => $this->nomeAutorInstancia($linha),
+                'criado_em' => $criadoEm,
+                'criado_por' => $criadoPor,
+                'justificativa' => is_array($justificativa) ? (string) ($justificativa['justificativa'] ?? '') : '',
+                'assinatura' => is_array($justificativa) ? (string) ($justificativa['assinatura'] ?? '') : '',
+                'diferencas' => array_map(static function (array $detalhe): array {
+                    $campo = (string) ($detalhe['campo'] ?? '');
+
+                    return [
+                        'campo' => $campo,
+                        'rotulo' => LogCampoRotulo::rotulo($campo),
+                        'anterior' => LogValorReferencia::apresentar($campo, $detalhe['valor_anterior']),
+                        'atual' => LogValorReferencia::apresentar($campo, $detalhe['valor_novo']),
+                    ];
+                }, LogAlteracaoService::filtrarDetalhesExibicao(
+                    strtoupper((string) $linha['tipo_operacao']),
+                    $detalhesPorLog[$id] ?? []
+                )),
+            ];
+        }
+
+        LogConsultaService::registrar('consulta', 'cadastro', [
+            'tabela' => $tabela,
+            'objeto_id' => $objetoId,
+            'origem' => 'log_modificacoes',
+        ]);
+
+        echo json_encode([
+            'success' => true,
+            'total' => $pacote['total'],
+            'exibidas' => count($instancias),
+            'criado_em' => $criadoEm,
+            'criado_por' => $criadoPor,
+            'instancias' => $instancias,
+        ], JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
+     * Registra a impressão da tabela de diferenças e devolve o rodapé da folha.
+     */
+    public function impressao(): void
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        $tabela = trim((string) ($_GET['tabela'] ?? ''));
+        $objetoId = trim((string) ($_GET['objeto_id'] ?? ''));
+        if (!preg_match('/^[a-z0-9_]{1,64}$/', $tabela) || !preg_match('/^\d+$/', $objetoId)) {
+            echo json_encode(['success' => false, 'message' => 'Cadastro não informado.']);
+            return;
+        }
+
+        try {
+            $registro = LogConsultaService::registrar('exportacao', 'impressao', [
+                'tabela' => $tabela,
+                'objeto_id' => $objetoId,
+            ], true);
+        } catch (\Throwable $e) {
+            echo json_encode(['success' => false, 'message' => 'Não foi possível registrar a impressão.']);
+            return;
+        }
+
+        $nome = trim((string) ($_SESSION['user_name'] ?? ''));
+        echo json_encode([
+            'success' => true,
+            'rodape' => [
+                'registro' => $registro,
+                'usuario' => $nome !== '' ? $nome : 'Usuário',
+                'usuario_id' => (int) ($_SESSION['user_id'] ?? 0),
+                'emitido_em' => date('d/m/Y H:i:s'),
+                'ip' => RequestHelper::getClientIp(),
+                'hostname' => RequestHelper::getClientHostname(),
+                'versao' => (string) ($_ENV['APP_VERSION'] ?? '1.0'),
+                'classificacao' => 'Consulta da trilha de auditoria. Não é cópia controlada de documento.',
+            ],
+        ], JSON_UNESCAPED_UNICODE);
+    }
+
+    private function nomeAutorInstancia(array $linha): string
+    {
+        if ((int) ($linha['usuario_id'] ?? 0) === 0) {
+            return 'Sistema';
+        }
+        $nome = trim((string) ($linha['usuario_nome'] ?? ''));
+
+        return $nome !== '' ? $nome : 'Usuário ' . (int) $linha['usuario_id'];
+    }
 
     public function index(string|int $page = 1): void
     {

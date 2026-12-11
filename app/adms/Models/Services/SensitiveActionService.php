@@ -3,6 +3,7 @@
 namespace App\adms\Models\Services;
 
 use App\adms\Models\Repository\LoginRepository;
+use App\adms\Models\Repository\LogJustificativasRepository;
 
 /**
  * Serviço para validação de ações sensíveis (edições/exclusões),
@@ -64,6 +65,25 @@ class SensitiveActionService
             'success' => true,
             'message' => 'OK',
         ];
+    }
+
+    /**
+     * Padrão de assinatura eletrônica: motivo da lista, justificativa e senha de quem está logado.
+     * A senha não é gravada. O retorno só diz se a confirmação vale.
+     *
+     * @return array{success: bool, message: string}
+     */
+    public static function validarAssinatura(string $motivoCodigo, string $justificativa, string $password): array
+    {
+        $erroMotivo = LogJustificativasRepository::motivoValido(trim($motivoCodigo), trim($justificativa));
+        if ($erroMotivo !== null) {
+            return [
+                'success' => false,
+                'message' => $erroMotivo,
+            ];
+        }
+
+        return self::validarConfirmacao($password, $justificativa, true);
     }
 }
 
