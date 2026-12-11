@@ -37,6 +37,7 @@ $dotenv->load();
 
 // Definir o timezone
 \App\adms\Helpers\EnvLoader::applyTimezone();
+\App\adms\Helpers\FatalErrorPage::register();
 
 
 // Instanciar a classe PageController, responsável em tratar a URL

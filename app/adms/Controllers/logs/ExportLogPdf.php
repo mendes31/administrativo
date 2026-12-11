@@ -12,15 +12,22 @@ class ExportLogPdf
     public function index(): void
     {
         $filtros = $this->getFiltros();
-        \App\adms\Models\Services\LogConsultaService::registrar('exportacao', !empty($_GET['detalhes']) ? 'pdf-detalhes' : 'pdf', $filtros, true);
         $repo = new LogAlteracoesRepository();
+        $limite = !empty($_GET['detalhes']) ? 80 : 250;
+        $total = (int) $repo->countAll($filtros);
+        if ($total > $limite) {
+            \App\adms\Helpers\FatalErrorPage::interromper(
+                'O PDF tem ' . $total . ' registros e passa de ' . $limite . '. Filtre por data, tabela ou usuário e tente de novo.'
+            );
+        }
+        \App\adms\Models\Services\LogConsultaService::registrar('exportacao', !empty($_GET['detalhes']) ? 'pdf-detalhes' : 'pdf', $filtros, true);
 
         // Quando estamos no modo detalhes, queremos as instâncias em ordem crescente de ID Log
         // para que o número da instância acompanhe a ordem dos detalhes.
         if (!empty($_GET['detalhes'])) {
-            $logs = $repo->getAll(1, 10000, $filtros, 'id', 'ASC');
+            $logs = $repo->getAll(1, $limite, $filtros, 'id', 'ASC');
         } else {
-            $logs = $repo->getAll(1, 10000, $filtros);
+            $logs = $repo->getAll(1, $limite, $filtros);
         }
 
         // Se solicitado modo detalhes (detalhes=1) e houver filtro por tabela/objeto,

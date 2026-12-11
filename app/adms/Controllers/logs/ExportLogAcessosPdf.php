@@ -11,7 +11,14 @@ class ExportLogAcessosPdf
     {
         $filtros = $this->getFiltros();
         $repo = new LogAcessosRepository();
-        $logs = $repo->getAll(1, 10000, $filtros);
+        $limite = 250;
+        $total = (int) $repo->countAll($filtros);
+        if ($total > $limite) {
+            \App\adms\Helpers\FatalErrorPage::interromper(
+                'O PDF tem ' . $total . ' registros e passa de ' . $limite . '. Filtre por data, usuário ou IP e tente de novo.'
+            );
+        }
+        $logs = $repo->getAll(1, $limite, $filtros);
 
         // Montar HTML da tabela
         $html = '<h2 style="text-align:center;">Log de Acessos</h2>';
