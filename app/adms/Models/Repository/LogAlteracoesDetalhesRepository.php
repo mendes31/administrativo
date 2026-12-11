@@ -24,13 +24,27 @@ class LogAlteracoesDetalhesRepository extends DbConnection
             $stmt = $this->getConnection()->prepare($sql);
             $stmt->bindValue(':log_alteracao_id', $data['log_alteracao_id']);
             $stmt->bindValue(':campo', $data['campo']);
-            $stmt->bindValue(':valor_anterior', $data['valor_anterior']);
-            $stmt->bindValue(':valor_novo', $data['valor_novo']);
+            $stmt->bindValue(':valor_anterior', $data['valor_anterior'], $data['valor_anterior'] === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+            $stmt->bindValue(':valor_novo', $data['valor_novo'], $data['valor_novo'] === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
             $stmt->execute();
             return $this->getConnection()->lastInsertId();
         } catch (Exception $e) {
             return false;
         }
+    }
+
+    /**
+     * @param array{campo:string,valor_anterior:?string,valor_novo:?string} $data
+     */
+    public function inserirTrilha(int $logAlteracaoId, array $data): void
+    {
+        $sql = 'INSERT INTO adms_log_alteracoes_detalhes (log_alteracao_id, campo, valor_anterior, valor_novo) VALUES (:log_alteracao_id, :campo, :valor_anterior, :valor_novo)';
+        $stmt = $this->getConnection()->prepare($sql);
+        $stmt->bindValue(':log_alteracao_id', $logAlteracaoId, PDO::PARAM_INT);
+        $stmt->bindValue(':campo', $data['campo'], PDO::PARAM_STR);
+        $stmt->bindValue(':valor_anterior', $data['valor_anterior'], $data['valor_anterior'] === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+        $stmt->bindValue(':valor_novo', $data['valor_novo'], $data['valor_novo'] === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+        $stmt->execute();
     }
 
     /**

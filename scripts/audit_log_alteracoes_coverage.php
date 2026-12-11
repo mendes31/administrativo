@@ -188,3 +188,41 @@ fclose($fh2);
 echo "OK\n";
 echo "Repositórios: {$reposCsv}\n";
 echo "Controladores: {$ctrlCsv}\n";
+
+/**
+ * Núcleo GxP até a avaliação de impacto: usuários, acessos, treinamentos,
+ * documentos controlados e políticas.
+ *
+ * @return list<string>
+ */
+function nucleusRepositories(): array
+{
+    return [
+        'UsersRepository',
+        'UsersAccessLevelsRepository',
+        'AccessLevelsRepository',
+        'AccessLevelsPagesRepository',
+        'TrainingsRepository',
+        'TrainingUsersRepository',
+        'TrainingApplicationsRepository',
+        'TrainingPositionsRepository',
+        'DocumentsRepository',
+        'DocumentPositionsRepository',
+        'PoliciesRepository',
+    ];
+}
+
+if (in_array('--strict-nucleus', $argv ?? [], true)) {
+    $gaps = [];
+    foreach (nucleusRepositories() as $class) {
+        $info = $repoMap[$class] ?? null;
+        if ($info === null || ($info['has_mut'] && !$info['has_log'])) {
+            $gaps[] = $class;
+        }
+    }
+    if ($gaps !== []) {
+        fwrite(STDERR, 'Repositórios do núcleo sem trilha: ' . implode(', ', $gaps) . PHP_EOL);
+        exit(1);
+    }
+    echo 'Núcleo com trilha: ' . count(nucleusRepositories()) . PHP_EOL;
+}

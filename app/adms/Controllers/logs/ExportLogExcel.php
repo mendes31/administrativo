@@ -12,6 +12,7 @@ class ExportLogExcel
     public function index(): void
     {
         $filtros = $this->getFiltros();
+        \App\adms\Models\Services\LogConsultaService::registrar('exportacao', 'excel', $filtros, true);
         $repo = new LogAlteracoesRepository();
         $logs = $repo->getAll(1, 10000, $filtros);
 

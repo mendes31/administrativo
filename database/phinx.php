@@ -8,7 +8,7 @@ $dotenv = Dotenv\Dotenv::createUnsafeImmutable(__DIR__ . '/..');
 $dotenv->load();
 
 // Definir o fuso horário padrão da aplicação.
-date_default_timezone_set($_ENV['APP_TIMEZONE']);
+\App\adms\Helpers\EnvLoader::applyTimezone();
 
 // Retornar a configuração para o Phinx, ferramenta de migração de banco de dados.
 return

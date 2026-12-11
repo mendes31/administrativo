@@ -275,6 +275,8 @@
     "prod-production-dashboard-data": "prod-production-dashboard",
     "prod-production-dashboard-sync": "prod-production-dashboard",
     "push-config": "push-config",
+    "rdc658-checklist": "rdc658-checklist",
+    "save-rdc658-checklist-item": "rdc658-checklist",
     "relatorio-informativo": "relatorio-informativo",
     "relatorio-policy": "relatorio-policy",
     "report-inventory-balance": "report-inventory-balance",

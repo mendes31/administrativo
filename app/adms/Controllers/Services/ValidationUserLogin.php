@@ -145,7 +145,7 @@ class ValidationUserLogin
             $stmt->execute();
         }
         // Chamar o método para salvar o log
-        GenerateLog::generateLog("error", "Senha incorreta.", ['username' => $data['password']]);
+        GenerateLog::generateLog("error", "Senha incorreta.", ['username' => $data['username'] ?? '']);
         // Só sobrescrever a mensagem de erro se ainda não houver uma mensagem específica
         if (empty($_SESSION['error'])) {
             $_SESSION['error'] = "Usuário ou senha incorreta.";

@@ -1007,7 +1007,13 @@ class UsersRepository extends DbConnection
      */
     public function createUser(array $data): bool|int
     {
+        $conn = $this->getConnection();
+        $transacaoPropria = false;
         try {
+            $transacaoPropria = !$conn->inTransaction();
+            if ($transacaoPropria) {
+                $conn->beginTransaction();
+            }
             // Garantir imagem default quando não vier
             if (empty($data['image'])) {
                 $data['image'] = 'icon_user.png';
@@ -1153,8 +1159,14 @@ class UsersRepository extends DbConnection
                 $cacheService = new \App\adms\Models\Services\QueryCacheService();
                 $cacheService->forget('users_select_all');
             }
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->commit();
+            }
             return $novoId;
         } catch (Exception $e) {
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->rollBack();
+            }
             GenerateLog::generateLog("error", "Usuário não cadastrado.", ['username' => $data['username'], 'email' => $data['email'], 'error' => $e->getMessage()]);
             return false;
         }
@@ -1172,8 +1184,6 @@ class UsersRepository extends DbConnection
     public function updateUser(array $data): bool
     {
         try {
-            // Debug: verificar dados recebidos
-            error_log("DEBUG updateUser - Dados recebidos: " . print_r($data, true));
             // Preencher campos ausentes mínimos p/ updates parciais vindos de import
             $defaults = ['status'=>null,'bloqueado'=>null,'senha_nunca_expira'=>null,'modificar_senha_proximo_logon'=>null,'tentativas_login'=>null];
             $data = array_merge($defaults, $data);
@@ -1719,12 +1729,8 @@ class UsersRepository extends DbConnection
     public function updateUserImage(array $data): bool
     {
         try {
-            // Debug: verificar dados recebidos
-            error_log("DEBUG updateUserImage - Dados recebidos: " . print_r($data, true));
-            
             // Captura os dados antigos antes da alteração
             $dadosAntes = $this->getUser($data['id']);
-            error_log("DEBUG updateUserImage - Dados antigos: " . print_r($dadosAntes, true));
             
             // Verificar se há imagem para processar
             if (!isset($data['image']) || empty($data['image']['name'])) {
@@ -2213,6 +2219,8 @@ class UsersRepository extends DbConnection
      */
     public function deleteUser(int $id): bool
     {
+        $conn = $this->getConnection();
+        $transacaoPropria = false;
         try {
             // Captura os dados antigos antes da exclusão
             $dadosAntes = $this->getUser($id);
@@ -2241,9 +2249,14 @@ class UsersRepository extends DbConnection
                     // Continuar com a exclusão mesmo se promoção falhar (foreign key vai lidar)
                 }
             }
+
+            $transacaoPropria = !$conn->inTransaction();
+            if ($transacaoPropria) {
+                $conn->beginTransaction();
+            }
             
             $sql = 'DELETE FROM adms_users WHERE id = :id LIMIT 1';
-            $stms = $this->getConnection()->prepare($sql);
+            $stms = $conn->prepare($sql);
             $stms->bindValue(':id', $id, PDO::PARAM_INT);
             $stms->execute();
             $affectedRows = $stms->rowCount();
@@ -2269,6 +2282,10 @@ class UsersRepository extends DbConnection
                     $dadosAntes ?: [],
                     []
                 );
+
+                if ($transacaoPropria && $conn->inTransaction()) {
+                    $conn->commit();
+                }
                 
                 // Invalidar cache de getAllUsersSelect
                 $cacheService = new \App\adms\Models\Services\QueryCacheService();
@@ -2276,10 +2293,16 @@ class UsersRepository extends DbConnection
                 
                 return true;
             } else {
+                if ($transacaoPropria && $conn->inTransaction()) {
+                    $conn->rollBack();
+                }
                 GenerateLog::generateLog("error", "Usuário não apagado.", ['id' => $id]);
                 return false;
             }
         } catch (Exception $e) {
+            if ($transacaoPropria && $conn->inTransaction()) {
+                $conn->rollBack();
+            }
             GenerateLog::generateLog("error", "Usuário não apagado.", ['id' => $id, 'error' => $e->getMessage()]);
             return false;
         }

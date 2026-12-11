@@ -36,7 +36,7 @@ $dotenv = Dotenv\Dotenv::createUnsafeImmutable(__DIR__);
 $dotenv->load();
 
 // Definir o timezone
-date_default_timezone_set($_ENV['APP_TIMEZONE'] ?? 'UTC');
+\App\adms\Helpers\EnvLoader::applyTimezone();
 
 
 // Instanciar a classe PageController, responsável em tratar a URL

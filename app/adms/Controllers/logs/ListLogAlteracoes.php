@@ -16,6 +16,7 @@ use App\adms\Models\Repository\CrmCustomFieldsRepository;
 use App\adms\Models\Repository\CrmDocumentsRepository;
 use App\adms\Models\Repository\CompetencyMatrixRepository;
 use App\adms\Models\Repository\LogAlteracoesRepository;
+use App\adms\Models\Services\LogConsultaService;
 use App\adms\Models\Repository\RoomBookingSlotHoldRepository;
 use App\adms\Models\Repository\LogAlteracoesDetalhesRepository;
 use App\adms\Models\Repository\TimelineRepository;
@@ -97,6 +98,8 @@ class ListLogAlteracoes
         $this->data['order_by'] = $orderBy;
         $this->data['order_direction'] = $orderDirection;
         $this->data['return_url'] = $_GET['return_url'] ?? '';
+        $this->data['cadeia_alerta'] = $repo->primeiraQuebraDeCadeia();
+        LogConsultaService::registrar('consulta', null, $filtros);
 
         // Quando filtrado por uma combinação específica de tabela + objeto_id,
         // buscar também todos os detalhes de alterações desse registro

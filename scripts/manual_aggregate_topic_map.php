@@ -26,6 +26,7 @@ function buildManualAggregateTopicMap(): array
     ], 'adm-configuracoes');
     $add([
         'list-log-acessos', 'list-log-alteracoes', 'list-connected-users', 'list-users-last-access', 'log-settings',
+        'rdc658-checklist', 'save-rdc658-checklist-item',
     ], 'adm-logs');
     $add([
         'list-groups-pages', 'create-group-page', 'update-group-page', 'view-group-page',

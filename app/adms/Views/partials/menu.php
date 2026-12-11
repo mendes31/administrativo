@@ -209,6 +209,17 @@ $menus = [
                             'permission' => 'LogSettings',
                             'icon' => 'fas fa-sliders-h'
                         ],
+                        [
+                            'label' => 'Adequação RDC 658',
+                            'url' => $_ENV['URL_ADM'] . 'rdc658-checklist',
+                            'permission' => 'Rdc658Checklist',
+                            'super_admin_only' => true,
+                            'icon' => 'fas fa-clipboard-check',
+                            'related_routes' => [
+                                'rdc658-checklist',
+                                'save-rdc658-checklist-item',
+                            ],
+                        ],
                     ]
                 ],
                 [
@@ -2335,6 +2346,9 @@ $menus = sortAdmsMenuTree($menus);
 if (!function_exists('menuEntryAllowed')) {
     function menuEntryAllowed(array $item, array $menuPermission): bool
     {
+        if (!empty($item['super_admin_only']) && !\App\adms\Helpers\UserAccessHelper::isSuperAdminLevel()) {
+            return false;
+        }
         if (!empty($item['any_of']) && is_array($item['any_of'])) {
             foreach ($item['any_of'] as $perm) {
                 if (in_array($perm, $menuPermission, true)) {

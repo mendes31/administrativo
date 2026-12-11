@@ -167,6 +167,11 @@ class ListAccessLevelsPermissions
         // Recuperar as páginas associadas ao nível de acesso
         $listPages = new PagesRepository();
         $this->data['pages'] = $listPages->getAllPagesFull();
+        $hiddenFromMatrix = ['Rdc658Checklist', 'SaveRdc658ChecklistItem'];
+        $this->data['pages'] = array_values(array_filter(
+            $this->data['pages'],
+            static fn($page): bool => !in_array((string) ($page['controller'] ?? ''), $hiddenFromMatrix, true)
+        ));
 
         // Ocultar o grupo Canal de Denúncias da matriz para quem não é Super Administrador /
         // Super usuário: evita expor o módulo e reduz dúvidas quanto ao anonimato do canal.

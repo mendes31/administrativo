@@ -5,6 +5,8 @@
 
 <p class="help-note"><strong>Visão geral do módulo:</strong> consulte também o tópico <em>Logs e auditoria</em> (<code>adm-logs</code>) para o fluxo completo da área.</p>
 
+<p>Cada registro novo entra numa cadeia de hash (o hash do registro mais o hash do anterior). Se essa cadeia quebrar, a listagem mostra um alerta vermelho com o id do registro. Abrir esta tela e exportar CSV, Excel ou PDF grava quem consultou, os filtros, o IP e a data em <code>adms_log_consultas</code>. O banco recusa alteração e exclusão das tabelas da trilha.</p>
+
 <p><strong>Quem acessa:</strong> usuários com permissão <em>ListLogAlteracoes</em>.</p>
 
 <h2>Fluxo principal (passo a passo)</h2>
@@ -24,6 +26,8 @@
 
 <h2>Problemas comuns</h2>
 <dl>
+    <dt>Aparece o alerta de cadeia de hash quebrada</dt>
+    <dd>Algum registro foi alterado, apagado ou gravado fora de ordem. Anote o id indicado no alerta e trate como incidente da trilha. A tela continua consultável.</dd>
     <dt>Não vejo o menu desta tela</dt>
     <dd>Permissão <em>ListLogAlteracoes</em> ausente no seu nível de acesso. Solicite inclusão no pacote correto.</dd>
     <dt>Erro 004 ao executar ação</dt>

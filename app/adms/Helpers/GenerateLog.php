@@ -39,6 +39,8 @@ class GenerateLog
      */
     public static function generateLog(string $level, string $message, array|null $content): void
     {
+        $content = self::redigirContexto($content);
+
         // criar o logger
         $log = new Logger('name');
 
@@ -65,5 +67,73 @@ class GenerateLog
         $log->$level($message, $content);
 
 
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function redigirContexto(array|null $content): array
+    {
+        if ($content === null) {
+            return [];
+        }
+        if (count($content) > 8) {
+            return [
+                'formulario' => '[omitido]',
+                'campos' => array_map('strval', array_keys($content)),
+            ];
+        }
+
+        $limpo = [];
+        foreach ($content as $chave => $valor) {
+            $limpo[$chave] = self::redigirValor($valor, is_string($chave) ? $chave : null);
+        }
+
+        return $limpo;
+    }
+
+    private static function redigirValor(mixed $valor, ?string $chave): mixed
+    {
+        if ($chave !== null && self::chaveSensivel($chave)) {
+            return '[omitido]';
+        }
+        if (is_array($valor)) {
+            if (self::chaveEhFormulario($chave) || count($valor) > 8) {
+                return [
+                    'formulario' => '[omitido]',
+                    'campos' => array_map('strval', array_keys($valor)),
+                ];
+            }
+            $limpo = [];
+            foreach ($valor as $chaveInterna => $item) {
+                $limpo[$chaveInterna] = self::redigirValor($item, is_string($chaveInterna) ? $chaveInterna : null);
+            }
+
+            return $limpo;
+        }
+        if (is_string($valor) && preg_match('/^(Bearer\s+\S+|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+\.)/', $valor) === 1) {
+            return '[omitido]';
+        }
+
+        return $valor;
+    }
+
+    private static function chaveSensivel(string $chave): bool
+    {
+        $chave = strtolower($chave);
+        if (in_array($chave, ['password', 'senha', 'passwd', 'token', 'secret', 'otp', 'csrf', 'csrf_token', 'authorization', 'cookie', 'api_key', 'apikey'], true)) {
+            return true;
+        }
+
+        return (bool) preg_match('/(password|passwd|_token|token_|secret|api[_-]?key)/', $chave);
+    }
+
+    private static function chaveEhFormulario(?string $chave): bool
+    {
+        if ($chave === null) {
+            return false;
+        }
+
+        return (bool) preg_match('/^(post|form|formulario|payload|request)$/i', $chave);
     }
 }

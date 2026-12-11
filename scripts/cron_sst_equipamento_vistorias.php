@@ -18,7 +18,7 @@ require APP_ROOT . '/vendor/autoload.php';
 
 $dotenv = Dotenv\Dotenv::createUnsafeImmutable(APP_ROOT);
 $dotenv->load();
-date_default_timezone_set($_ENV['APP_TIMEZONE'] ?? 'UTC');
+\App\adms\Helpers\EnvLoader::applyTimezone();
 
 use App\adms\Models\Services\SstEquipamentoVistoriaGeneratorService;
 

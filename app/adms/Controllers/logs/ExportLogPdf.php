@@ -12,6 +12,7 @@ class ExportLogPdf
     public function index(): void
     {
         $filtros = $this->getFiltros();
+        \App\adms\Models\Services\LogConsultaService::registrar('exportacao', !empty($_GET['detalhes']) ? 'pdf-detalhes' : 'pdf', $filtros, true);
         $repo = new LogAlteracoesRepository();
 
         // Quando estamos no modo detalhes, queremos as instâncias em ordem crescente de ID Log

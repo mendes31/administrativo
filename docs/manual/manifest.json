@@ -113,6 +113,11 @@
                     "file": "administracao/log-settings.html"
                 },
                 {
+                    "id": "rdc658-checklist",
+                    "title": "Adequação RDC 658",
+                    "file": "administracao/rdc658-checklist.html"
+                },
+                {
                     "id": "notification-settings",
                     "title": "Configurações de Notificações",
                     "file": "administracao/notification-settings.html"

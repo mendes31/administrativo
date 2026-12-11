@@ -102,8 +102,6 @@ class AjaxPasswordPolicy
             date('Y-m-d H:i:s') . ' [AjaxPasswordPolicy::validatePassword] RESULT ' .
             ' user_id=' . $userId .
             ' username=' . ($user['username'] ?? 'null') .
-            ' senha_len=' . strlen((string)$senha) .
-            ' hash_prefix=' . substr($hash, 0, 15) .
             ' verify=' . ($ok ? 'OK' : 'FAIL') .
             ' ua=' . ($_SERVER['HTTP_USER_AGENT'] ?? 'null') .
             ' ip=' . ($_SERVER['REMOTE_ADDR'] ?? 'null') .

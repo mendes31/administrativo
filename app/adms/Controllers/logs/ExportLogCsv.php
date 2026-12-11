@@ -9,6 +9,7 @@ class ExportLogCsv
     public function index(): void
     {
         $filtros = $this->getFiltros();
+        \App\adms\Models\Services\LogConsultaService::registrar('exportacao', 'csv', $filtros, true);
         $repo = new LogAlteracoesRepository();
         $logs = $repo->getAll(1, 10000, $filtros); // Buscar todos os registros filtrados
         

@@ -21,7 +21,7 @@ require APP_ROOT . '/vendor/autoload.php';
 
 $dotenv = Dotenv\Dotenv::createUnsafeImmutable(APP_ROOT);
 $dotenv->load();
-date_default_timezone_set($_ENV['APP_TIMEZONE'] ?? 'UTC');
+\App\adms\Helpers\EnvLoader::applyTimezone();
 
 $json = in_array('--json', $argv ?? [], true);
 $noDetail = in_array('--no-detail', $argv ?? [], true);

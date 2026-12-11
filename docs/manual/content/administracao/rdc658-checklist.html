@@ -1,0 +1,46 @@
+<h1>Adequação RDC 658</h1>
+
+<h2>Função no sistema</h2>
+<p>Acompanha o plano de adequação do Administrativo à RDC 658/2022 e à IN 134/2022. A tela mostra o percentual concluído, a situação de cada item e a evidência registrada. O Super Administrador marca o andamento e inclui item ou seção nova quando o plano crescer.</p>
+
+<h2>O que significam os termos</h2>
+<dl>
+    <dt>RDC 658</dt>
+    <dd>Regulamento da Anvisa de Boas Práticas de Fabricação de medicamentos.</dd>
+    <dt>IN 134</dt>
+    <dd>Instrução normativa de BPF para sistemas computadorizados. É a referência do checklist de trilha, assinatura, documentos, backup e validação.</dd>
+    <dt>Super Administrador</dt>
+    <dd>Nível de acesso de id 1. A flag de super usuário no cadastro e a matriz de permissões não abrem esta tela.</dd>
+    <dt>Dispensado</dt>
+    <dd>Item que deixou de fazer parte do escopo. Sai do percentual, mas permanece na lista.</dd>
+</dl>
+
+<p><strong>Quem acessa:</strong> somente usuários do nível <em>Super Administrador</em>. As páginas <em>Rdc658Checklist</em> e <em>SaveRdc658ChecklistItem</em> nascem sem permissão na matriz e não aparecem para liberação.</p>
+
+<h2>Fluxo principal</h2>
+<ol>
+    <li>Abra <strong>Administração → Logs → Adequação RDC 658</strong>.</li>
+    <li>Veja os cartões de feitos, em andamento, pendentes e o percentual. Itens dispensados não entram na conta.</li>
+    <li>Filtre por seção ou situação, se quiser enxergar só um bloco.</li>
+    <li>Abra a seção, ajuste a situação, escreva a evidência (data, commit, ata ou observação) e salve.</li>
+    <li>Para um item que ainda não está no plano, use <strong>Incluir item</strong>. Escolha uma seção existente ou crie uma seção nova, informe o código e o texto.</li>
+</ol>
+
+<h2>Campos e parâmetros</h2>
+<div class="help-field"><strong>Seção</strong> Bloco do plano (decisões, contenção, trilha, assinatura, documentos, backup, dossiê). Dá para criar outra.</div>
+<div class="help-field"><strong>Código</strong> Identificador único do item, com até 20 caracteres. Decisões usam DEC-D1 e documentos usam DOC-D1, para não repetir o D1 do plano.</div>
+<div class="help-field"><strong>Situação</strong> Pendente, em andamento, feito ou dispensado.</div>
+<div class="help-field"><strong>Evidência</strong> Texto livre do que comprova o item. Não é anexo.</div>
+<div class="help-field"><strong>Item</strong> Texto da ação. Pode ser ajustado antes de salvar.</div>
+
+<h2>Problemas comuns</h2>
+<dl>
+    <dt>Não vejo o menu</dt>
+    <dd>A conta não está no nível Super Administrador. Super usuário sem esse nível também não vê a tela.</dd>
+    <dt>A URL abre o painel com aviso de acesso</dt>
+    <dd>O endereço foi chamado por alguém que não é Super Administrador. O sistema recusa antes de mostrar o checklist.</dd>
+    <dt>Não consigo liberar a tela na matriz de permissões</dt>
+    <dd>As duas páginas ficam fora da matriz de propósito. O acesso não se concede por nível.</dd>
+    <dt>O código novo foi recusado</dt>
+    <dd>Já existe um item com esse código, ou o texto tem espaço ou caractere fora de letra, número, ponto, hífen e sublinhado.</dd>
+</dl>

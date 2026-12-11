@@ -105,6 +105,7 @@ class LoadPageAdm
         "AjaxSimplePasswordValidate",
         "AjaxPasswordPolicy",
         "ListLogAlteracoes", "ViewLogAlteracao", "ExportLogCsv", "ExportLogExcel", "ExportLogPdf", "ListLogAcessos", "ExportLogAcessosExcel", "ExportLogAcessosPdf",
+        "Rdc658Checklist", "SaveRdc658ChecklistItem",
         "ListConnectedUsers", "ListUsersLastAccess",
         "ExportUsersLastAccessPdf", "ExportUsersLastAccessExcel",
         "ForcePasswordChange",

@@ -24,6 +24,7 @@ class EnvLoader
         // Só considerar carregado se o essencial existir (Apache/sistema podem definir só DB_HOST).
         $dbName = $_ENV['DB_NAME'] ?? $_ENV['DB_DATABASE'] ?? $_ENV['DATABASE_NAME'] ?? $_ENV['MYSQL_DATABASE'] ?? '';
         if (isset($_ENV['DB_HOST'], $_ENV['DB_USER']) && $dbName !== '') {
+            self::applyTimezone();
             return true;
         }
 
@@ -44,13 +45,7 @@ class EnvLoader
         try {
             $dotenv = \Dotenv\Dotenv::createImmutable(__DIR__ . '/../../../');
             $dotenv->load();
-
-            // Garantir timezone consistente em qualquer contexto que use EnvLoader::load()
-            // Usa APP_TIMEZONE do .env se disponível; caso contrário, cai para UTC.
-            $timezone = $_ENV['APP_TIMEZONE'] ?? ini_get('date.timezone') ?: 'UTC';
-            if ($timezone) {
-                date_default_timezone_set($timezone);
-            }
+            self::applyTimezone();
 
             return true;
         } catch (\Exception $e) {
@@ -68,5 +63,23 @@ class EnvLoader
     {
         // Mantida apenas por compatibilidade; load() já define o timezone
         return self::load();
+    }
+
+    /**
+     * Fuso único da aplicação. Sem APP_TIMEZONE válido, usa America/Sao_Paulo.
+     */
+    public static function timezoneName(): string
+    {
+        $tz = trim((string) ($_ENV['APP_TIMEZONE'] ?? ''));
+        if ($tz === '' || !in_array($tz, \DateTimeZone::listIdentifiers(), true)) {
+            return 'America/Sao_Paulo';
+        }
+
+        return $tz;
+    }
+
+    public static function applyTimezone(): void
+    {
+        date_default_timezone_set(self::timezoneName());
     }
 } 

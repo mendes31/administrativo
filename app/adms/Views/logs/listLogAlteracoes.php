@@ -26,6 +26,13 @@ $queryString = http_build_query($getParams);
         </div>
         <div class="card-body">
             <?php include './app/adms/Views/partials/alerts.php'; ?>
+            <?php if (!empty($this->data['cadeia_alerta'])): ?>
+                <div class="alert alert-danger" role="alert">
+                    A cadeia de hash da trilha está quebrada a partir do registro
+                    <?= (int) $this->data['cadeia_alerta'] ?>.
+                    A alteração e a exclusão desses registros estão bloqueadas no banco.
+                </div>
+            <?php endif; ?>
             <form method="get" class="row g-2 mb-3 align-items-end" id="filtroLogAlteracoes">
                 <?php if (!empty($this->data['filtros']['strategic_plan_context'])): ?>
                     <input type="hidden" name="strategic_plan_context"

@@ -1,0 +1,16 @@
+name: Trilha do núcleo
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  nucleo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+      - name: Repositórios do núcleo precisam registrar alteração
+        run: php scripts/audit_log_alteracoes_coverage.php --strict-nucleus

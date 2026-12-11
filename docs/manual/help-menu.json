@@ -110,6 +110,11 @@
                         },
                         {
                             "type": "topic",
+                            "topic_id": "rdc658-checklist",
+                            "title": "Adequação RDC 658"
+                        },
+                        {
+                            "type": "topic",
                             "topic_id": "list-log-acessos",
                             "title": "ListLogAcessos"
                         },

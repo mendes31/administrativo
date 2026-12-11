@@ -540,4 +540,69 @@ class LogAlteracoesRepository extends DbConnection
         }
         return '-';
     }
+
+    /**
+     * Trava a última linha da cadeia até o fim da transação corrente.
+     */
+    public function bloquearUltimoHash(): ?string
+    {
+        $sql = 'SELECT row_hash FROM adms_log_alteracoes ORDER BY id DESC LIMIT 1 FOR UPDATE';
+        $stmt = $this->getConnection()->query($sql);
+        $row = $stmt ? $stmt->fetch(PDO::FETCH_ASSOC) : false;
+        if (!$row) {
+            return null;
+        }
+        $hash = $row['row_hash'] ?? null;
+
+        return ($hash !== null && $hash !== '') ? (string) $hash : null;
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    public function inserirTrilha(array $data): int
+    {
+        $sql = 'INSERT INTO adms_log_alteracoes
+            (tabela, objeto_id, usuario_id, data_alteracao, tipo_operacao, ip, hostname, user_agent, criado_por, prev_hash, row_hash)
+            VALUES
+            (:tabela, :objeto_id, :usuario_id, :data_alteracao, :tipo_operacao, :ip, :hostname, :user_agent, :criado_por, :prev_hash, :row_hash)';
+        $stmt = $this->getConnection()->prepare($sql);
+        $stmt->bindValue(':tabela', $data['tabela']);
+        $stmt->bindValue(':objeto_id', $data['objeto_id'], PDO::PARAM_INT);
+        $stmt->bindValue(':usuario_id', $data['usuario_id'], PDO::PARAM_INT);
+        $stmt->bindValue(':data_alteracao', $data['data_alteracao']);
+        $stmt->bindValue(':tipo_operacao', $data['tipo_operacao']);
+        $stmt->bindValue(':ip', $data['ip']);
+        $stmt->bindValue(':hostname', $data['hostname'] ?? null, ($data['hostname'] ?? null) === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+        $agent = $data['user_agent'] ?? null;
+        $stmt->bindValue(':user_agent', $agent, $agent === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+        $stmt->bindValue(':criado_por', $data['criado_por'], PDO::PARAM_INT);
+        $prev = $data['prev_hash'] ?? null;
+        $stmt->bindValue(':prev_hash', $prev, $prev === null ? PDO::PARAM_NULL : PDO::PARAM_STR);
+        $stmt->bindValue(':row_hash', $data['row_hash']);
+        $stmt->execute();
+
+        return (int) $this->getConnection()->lastInsertId();
+    }
+
+    public function primeiraQuebraDeCadeia(): ?int
+    {
+        $sql = "SELECT id FROM (
+                    SELECT id, prev_hash, row_hash,
+                           LAG(row_hash) OVER (ORDER BY id) AS hash_anterior,
+                           ROW_NUMBER() OVER (ORDER BY id) AS seq
+                    FROM adms_log_alteracoes
+                ) cadeia
+                WHERE (seq = 1 AND prev_hash IS NOT NULL)
+                   OR (seq > 1 AND (row_hash IS NULL OR prev_hash IS NULL OR prev_hash <> hash_anterior))
+                LIMIT 1";
+        try {
+            $stmt = $this->getConnection()->query($sql);
+            $row = $stmt ? $stmt->fetch(PDO::FETCH_ASSOC) : false;
+
+            return $row ? (int) $row['id'] : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
 } 

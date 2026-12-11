@@ -2,10 +2,13 @@
 
 namespace App\adms\Models\Services;
 
-use App\adms\Models\Repository\LogAlteracoesRepository;
-use App\adms\Models\Repository\LogAlteracoesDetalhesRepository;
 use App\adms\Controllers\Services\RequestHelper;
 use App\adms\Helpers\EnvLoader;
+use App\adms\Models\Repository\LogAlteracoesDetalhesRepository;
+use App\adms\Models\Repository\LogAlteracoesRepository;
+use PDO;
+use RuntimeException;
+use Throwable;
 
 class LogAlteracaoService
 {
@@ -15,20 +18,22 @@ class LogAlteracaoService
         'adms_log_alteracoes_detalhes',
         'adms_log_justificativas',
         'adms_log_acessos',
+        'adms_log_consultas',
         'adms_sessions',
         'adms_slow_request_profiles',
     ];
 
+    private static ?bool $cadeiaDisponivel = null;
+
     /**
      * Registra uma alteração sensível no sistema.
      *
-     * @param string $tabela Nome da tabela alterada
-     * @param int $objetoId ID do registro alterado
-     * @param int $usuarioId ID do usuário que fez a alteração
-     * @param string $tipoOperacao Tipo da operação (insert, update, delete)
-     * @param array $dadosAntes Array associativo com os valores antes da alteração
-     * @param array $dadosDepois Array associativo com os valores depois da alteração
-     * @return void
+     * Se o chamador já abriu uma transação na conexão compartilhada, a trilha
+     * entra nela: falha no insert desfaz a alteração junto. Sem transação,
+     * a trilha é gravada na própria transação e a falha é lançada.
+     *
+     * @param array<string, mixed> $dadosAntes
+     * @param array<string, mixed> $dadosDepois
      */
     public static function registrarAlteracao(
         string $tabela,
@@ -38,51 +43,237 @@ class LogAlteracaoService
         array $dadosAntes,
         array $dadosDepois
     ): void {
-        // Garantir que o timezone está configurado corretamente
         EnvLoader::loadWithTimezone();
 
         $tabelaNorm = strtolower(trim($tabela));
         if ($tabelaNorm !== '' && in_array($tabelaNorm, self::TABLES_BLOCKED_FROM_ALTERACAO_LOG, true)) {
             return;
         }
-        
+
+        $tipoOperacao = strtoupper(trim($tipoOperacao));
+        $linhas = self::camposAlterados($tipoOperacao, $dadosAntes, $dadosDepois);
+
         $logRepo = new LogAlteracoesRepository();
         $detalheRepo = new LogAlteracoesDetalhesRepository();
+        $conn = $logRepo->getConnection();
+        $propria = !$conn->inTransaction();
 
-        // Antes de salvar, garantir que o tipo_operacao está em maiúsculo
-        $tipoOperacao = strtoupper($tipoOperacao);
+        if ($propria) {
+            $conn->beginTransaction();
+        }
 
-        // Capturar informações do cliente
-        $ip = RequestHelper::getClientIp();
-        $hostname = RequestHelper::getClientHostname();
-        $userAgent = RequestHelper::getUserAgent();
+        try {
+            $dataAlteracao = date('Y-m-d H:i:s');
+            $cabecalho = [
+                'tabela' => $tabela,
+                'objeto_id' => $objetoId,
+                'usuario_id' => $usuarioId,
+                'data_alteracao' => $dataAlteracao,
+                'tipo_operacao' => $tipoOperacao,
+                'ip' => RequestHelper::getClientIp(),
+                'hostname' => RequestHelper::getClientHostname(),
+                'user_agent' => RequestHelper::getUserAgent(),
+                'criado_por' => $usuarioId,
+            ];
 
-        // Cria a instância do log
-        $logId = $logRepo->insert([
-            'tabela' => $tabela,
-            'objeto_id' => $objetoId,
-            'usuario_id' => $usuarioId,
-            'data_alteracao' => date('Y-m-d H:i:s'),
-            'tipo_operacao' => $tipoOperacao,
-            'ip' => $ip,
-            'hostname' => $hostname,
-            'user_agent' => $userAgent,
-            'criado_por' => $usuarioId,
-        ]);
-
-        if ($logId) {
-            // Descobre os campos alterados
-            foreach ($dadosDepois as $campo => $valorNovo) {
-                $valorAntigo = $dadosAntes[$campo] ?? null;
-                if ($valorAntigo != $valorNovo) {
-                    $detalheRepo->insert([
-                        'log_alteracao_id' => $logId,
-                        'campo' => $campo,
-                        'valor_anterior' => $valorAntigo,
-                        'valor_novo' => $valorNovo,
-                    ]);
+            if (self::cadeiaDisponivel($conn)) {
+                $prev = $logRepo->bloquearUltimoHash();
+                $cabecalho['prev_hash'] = $prev;
+                $cabecalho['row_hash'] = self::calcularHash($prev, $cabecalho, $linhas);
+                $logId = $logRepo->inserirTrilha($cabecalho);
+            } else {
+                $logId = $logRepo->insert($cabecalho);
+                if ($logId === false || (int) $logId <= 0) {
+                    throw new RuntimeException('Falha ao gravar a trilha de auditoria.');
                 }
+                $logId = (int) $logId;
             }
+
+            foreach ($linhas as $linha) {
+                $detalheRepo->inserirTrilha($logId, $linha);
+            }
+
+            if ($propria) {
+                $conn->commit();
+            }
+        } catch (Throwable $e) {
+            if ($propria && $conn->inTransaction()) {
+                $conn->rollBack();
+            }
+            if ($e instanceof RuntimeException && $e->getMessage() === 'Falha ao gravar a trilha de auditoria.') {
+                throw $e;
+            }
+            throw new RuntimeException('Falha ao gravar a trilha de auditoria.', 0, $e);
         }
     }
-} 
+
+    /**
+     * Nulo, string vazia e zero são valores diferentes. Inteiro e a string
+     * numérica sem zero à esquerda continuam iguais, porque o MySQL devolve texto.
+     */
+    public static function valoresDiferem(mixed $antigo, mixed $novo): bool
+    {
+        return self::canonico($antigo) !== self::canonico($novo);
+    }
+
+    /**
+     * @param array<string, mixed> $dadosAntes
+     * @param array<string, mixed> $dadosDepois
+     * @return list<array{campo:string,valor_anterior:?string,valor_novo:?string}>
+     */
+    public static function camposAlterados(string $tipoOperacao, array $dadosAntes, array $dadosDepois): array
+    {
+        $tipoOperacao = strtoupper(trim($tipoOperacao));
+        $chaves = array_unique(array_merge(array_keys($dadosAntes), array_keys($dadosDepois)));
+        $linhas = [];
+
+        foreach ($chaves as $campo) {
+            if (!is_string($campo) && !is_int($campo)) {
+                continue;
+            }
+            $campo = (string) $campo;
+            $temAntes = array_key_exists($campo, $dadosAntes);
+            $temDepois = array_key_exists($campo, $dadosDepois);
+            if ($tipoOperacao === 'DELETE' && !$temAntes) {
+                continue;
+            }
+            if ($tipoOperacao === 'INSERT' && !$temDepois) {
+                continue;
+            }
+
+            $antigo = $temAntes ? $dadosAntes[$campo] : null;
+            $novo = $temDepois ? $dadosDepois[$campo] : null;
+            if (!$temDepois && $tipoOperacao === 'DELETE') {
+                $novo = null;
+            }
+            if (!self::valoresDiferem($antigo, $novo)) {
+                continue;
+            }
+
+            $linhas[] = [
+                'campo' => mb_substr($campo, 0, 100),
+                'valor_anterior' => self::textoValor($campo, $antigo),
+                'valor_novo' => self::textoValor($campo, $novo),
+            ];
+        }
+
+        usort($linhas, static fn (array $a, array $b): int => strcmp($a['campo'], $b['campo']));
+
+        return $linhas;
+    }
+
+    /**
+     * @param array<string, mixed> $cabecalho
+     * @param list<array{campo:string,valor_anterior:?string,valor_novo:?string}> $linhas
+     */
+    public static function calcularHash(?string $prevHash, array $cabecalho, array $linhas): string
+    {
+        $payload = [
+            'prev' => $prevHash ?? '',
+            'tabela' => (string) ($cabecalho['tabela'] ?? ''),
+            'objeto_id' => (int) ($cabecalho['objeto_id'] ?? 0),
+            'usuario_id' => (int) ($cabecalho['usuario_id'] ?? 0),
+            'data_alteracao' => (string) ($cabecalho['data_alteracao'] ?? ''),
+            'tipo_operacao' => (string) ($cabecalho['tipo_operacao'] ?? ''),
+            'ip' => (string) ($cabecalho['ip'] ?? ''),
+            'hostname' => (string) ($cabecalho['hostname'] ?? ''),
+            'user_agent' => (string) ($cabecalho['user_agent'] ?? ''),
+            'criado_por' => (int) ($cabecalho['criado_por'] ?? 0),
+            'detalhes' => array_map(static function (array $linha): array {
+                return [
+                    'campo' => (string) ($linha['campo'] ?? ''),
+                    'valor_anterior' => $linha['valor_anterior'] === null ? null : (string) $linha['valor_anterior'],
+                    'valor_novo' => $linha['valor_novo'] === null ? null : (string) $linha['valor_novo'],
+                ];
+            }, $linhas),
+        ];
+        $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        return hash('sha256', $json === false ? '' : $json);
+    }
+
+    private static function canonico(mixed $valor): string
+    {
+        if ($valor === null) {
+            return 'NULL';
+        }
+        if (is_bool($valor)) {
+            return $valor ? 'B:1' : 'B:0';
+        }
+        if (is_int($valor)) {
+            return 'N:' . $valor;
+        }
+        if (is_float($valor)) {
+            if (is_nan($valor)) {
+                return 'F:NAN';
+            }
+            if (!is_infinite($valor) && floor($valor) === $valor) {
+                return 'N:' . (string) (int) $valor;
+            }
+
+            return 'F:' . rtrim(rtrim(sprintf('%.8F', $valor), '0'), '.');
+        }
+        if (is_string($valor)) {
+            if (preg_match('/^-?(0|[1-9]\d*)$/', $valor) === 1) {
+                return 'N:' . (string) (int) $valor;
+            }
+
+            return 'S:' . $valor;
+        }
+        if (is_array($valor)) {
+            $json = json_encode($valor, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+            return 'A:' . ($json === false ? '' : $json);
+        }
+
+        return 'O:' . (string) $valor;
+    }
+
+    private static function textoValor(string $campo, mixed $valor): ?string
+    {
+        if ($valor === null) {
+            return null;
+        }
+        if (self::campoSensivel($campo)) {
+            return '[redigido]';
+        }
+        if (is_bool($valor)) {
+            $texto = $valor ? '1' : '0';
+        } elseif (is_array($valor) || is_object($valor)) {
+            $json = json_encode($valor, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $texto = $json === false ? '' : $json;
+        } else {
+            $texto = (string) $valor;
+        }
+        if (strlen($texto) > 60000) {
+            $texto = substr($texto, 0, 60000) . '…';
+        }
+
+        return $texto;
+    }
+
+    private static function campoSensivel(string $campo): bool
+    {
+        $campo = strtolower($campo);
+        if (in_array($campo, ['password', 'senha', 'passwd', 'token', 'secret', 'otp', 'csrf', 'csrf_token', 'authorization', 'cookie', 'api_key', 'apikey'], true)) {
+            return true;
+        }
+
+        return (bool) preg_match('/(password|passwd|_token|token_|secret|api[_-]?key)/', $campo);
+    }
+
+    private static function cadeiaDisponivel(PDO $conn): bool
+    {
+        if (self::$cadeiaDisponivel !== null) {
+            return self::$cadeiaDisponivel;
+        }
+        try {
+            $stmt = $conn->query("SHOW COLUMNS FROM adms_log_alteracoes LIKE 'row_hash'");
+            self::$cadeiaDisponivel = (bool) ($stmt && $stmt->fetch(PDO::FETCH_ASSOC));
+        } catch (Throwable) {
+            self::$cadeiaDisponivel = false;
+        }
+
+        return self::$cadeiaDisponivel;
+    }
+}

@@ -437,7 +437,7 @@ class PagesRepository extends DbConnection
     {
 
         // QUERY para recuperar os registros do banco de dados
-        $sql = 'SELECT ap.id, ap.name, ap.obs, ap.page_status, ap.public_page, ap.default_page,
+        $sql = 'SELECT ap.id, ap.name, ap.controller, ap.obs, ap.page_status, ap.public_page, ap.default_page,
                 app.name app_name, agp.name AS agp_name
                 FROM adms_pages AS ap 
                 INNER JOIN adms_packages_pages AS app ON app.id=ap.adms_packages_page_id
