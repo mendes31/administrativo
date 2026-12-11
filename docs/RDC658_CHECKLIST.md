@@ -53,7 +53,7 @@ o código entra em seguida.
 - [ ] B4. Exigir motivo (lista + texto) em alteração e exclusão de registro do núcleo. O campo `assinatura` da justificativa deixa de guardar só o nome da sessão.
 - [x] B5. Cobrir com trilha os repositórios do núcleo que ainda gravam sem `registrarAlteracao`. Evidência: 11 repositórios do núcleo chamam a trilha (`--strict-nucleus`).
 - [x] B6. Teste no CI que falha se um repositório do núcleo grava sem trilha (`scripts/audit_log_alteracoes_coverage.php`). Evidência: workflow `audit-trilha-nucleo.yml`.
-- [ ] B7. Usuário de banco da aplicação sem `UPDATE`/`DELETE` nas tabelas de log, com trigger de bloqueio. Em andamento: os triggers já recusam a escrita. A revogação de GRANT espera um usuário de banco que não seja administrador.
+- [ ] B7. Usuário de banco da aplicação sem `UPDATE`/`DELETE` nas tabelas de log, com trigger de bloqueio. Em andamento: na KingHost o usuário da aplicação não tem privilégio `TRIGGER`. Na homologação, com usuário administrador, o teste de `UPDATE` foi recusado.
 - [x] B8. Encadear a trilha por hash (registro + hash anterior) e alerta se a cadeia quebrar. Evidência: 90167 registros encadeados, sem quebra; alerta na listagem.
 - [x] B9. Registrar quem consultou e quem exportou a trilha. Evidência: tabela `adms_log_consultas`.
 - [ ] B10. Exclusão lógica no núcleo. Usuário nunca é apagado (`UsersRepository::deleteUser` hoje faz `DELETE`) e login/matrícula não são reutilizados.
