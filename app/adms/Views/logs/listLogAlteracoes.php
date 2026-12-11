@@ -112,7 +112,7 @@ $queryString = http_build_query($getParams);
                 <table id="logAlteracoesTable" class="table table-bordered table-hover table-striped table-sm">
                     <thead class="table-success">
                         <tr>
-                            <th class="text-start" style="width: 4%; padding-left: 8px;">
+                            <th class="text-start" style="padding-left: 8px;">
                                 <?php
                                 $currentOrder = $this->data['order_by'] ?? 'id';
                                 $currentDirection = $this->data['order_direction'] ?? 'DESC';
@@ -156,8 +156,8 @@ $queryString = http_build_query($getParams);
                                     <?php endif; ?>
                                 </a>
                             </th>
-                            <th class="text-start" style="width: 13%; padding-left: 8px;">Identificador</th>
-                            <th class="text-start" style="width: 12%; padding-left: 8px;">
+                            <th class="text-start" style="padding-left: 8px;">Identificador</th>
+                            <th class="text-start" style="padding-left: 8px;">
                                 <?php
                                 $newDirection = ($currentOrder === 'usuario_nome' && $currentDirection === 'DESC') ? 'ASC' : 'DESC';
                                 $url = '?' . http_build_query(array_merge($_GET, ['order_by' => 'usuario_nome', 'order_direction' => $newDirection]));
@@ -199,7 +199,7 @@ $queryString = http_build_query($getParams);
                                     <?php endif; ?>
                                 </a>
                             </th>
-                            <th class="text-start" style="width: 9%; padding-left: 8px;">
+                            <th class="text-start" style="padding-left: 8px;">
                                 <?php
                                 $newDirection = ($currentOrder === 'ip' && $currentDirection === 'DESC') ? 'ASC' : 'DESC';
                                 $url = '?' . http_build_query(array_merge($_GET, ['order_by' => 'ip', 'order_direction' => $newDirection]));
@@ -213,7 +213,7 @@ $queryString = http_build_query($getParams);
                                     <?php endif; ?>
                                 </a>
                             </th>
-                            <th class="text-start" style="width: 12%; padding-left: 8px;">
+                            <th class="text-start" style="padding-left: 8px;">
                                 <?php
                                 $newDirection = ($currentOrder === 'hostname' && $currentDirection === 'DESC') ? 'ASC' : 'DESC';
                                 $url = '?' . http_build_query(array_merge($_GET, ['order_by' => 'hostname', 'order_direction' => $newDirection]));
@@ -227,8 +227,9 @@ $queryString = http_build_query($getParams);
                                     <?php endif; ?>
                                 </a>
                             </th>
-                            <th class="text-start" style="width: 7%; padding-left: 8px;">Ver Registro</th>
-                            <th class="text-start" style="width: 6%; padding-left: 8px;">Ações</th>
+                            <th class="text-start" style="padding-left: 8px;">Hash</th>
+                            <th class="text-center" style="padding-left: 8px;">Registro</th>
+                            <th class="text-center" style="padding-left: 8px;">Ações</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -244,8 +245,10 @@ $queryString = http_build_query($getParams);
                                     <td class="text-start" style="padding-left: 8px;">
                                         <i class="fas fa-key text-info me-1"></i><?= $log['objeto_id'] ?>
                                     </td>
-                                    <td class="text-start text-break" style="padding-left: 8px;">
-                                        <i class="fas fa-tag text-success me-1"></i><?= htmlspecialchars($log['identificador']) ?>
+                                    <td class="text-start" style="padding-left: 8px;">
+                                        <span class="log-wrap" title="<?= htmlspecialchars((string) $log['identificador']) ?>">
+                                            <i class="fas fa-tag text-success me-1"></i><?= htmlspecialchars((string) $log['identificador']) ?>
+                                        </span>
                                     </td>
                                     <td class="text-start" style="padding-left: 8px;">
                                         <i class="fas fa-user text-success me-1"></i><?= $log['usuario_nome'] ? htmlspecialchars($log['usuario_nome']) : $log['usuario_id'] ?>
@@ -270,6 +273,15 @@ $queryString = http_build_query($getParams);
                                     <td class="text-start text-break" style="padding-left: 8px;">
                                         <i class="fas fa-desktop text-info me-1"></i><?= htmlspecialchars($log['hostname'] ?? 'N/A') ?>
                                     </td>
+                                    <?php
+                                    $hashCompleto = (string) ($log['row_hash'] ?? '');
+                                    $hashCurto = strlen($hashCompleto) > 18
+                                        ? substr($hashCompleto, 0, 8) . '…' . substr($hashCompleto, -6)
+                                        : $hashCompleto;
+                                    ?>
+                                    <td class="log-hash" title="<?= htmlspecialchars($hashCompleto) ?>">
+                                        <?= $hashCurto !== '' ? htmlspecialchars($hashCurto) : '—' ?>
+                                    </td>
                                     <td class="text-start" style="padding-left: 8px;">
                                         <?php if (!empty($log['link_registro'])): ?>
                                             <a href="<?= $log['link_registro'] ?>" class="btn btn-info btn-sm" target="_blank" title="Ver registro original">
@@ -288,7 +300,7 @@ $queryString = http_build_query($getParams);
                             <?php endforeach; ?>
                         <?php else: ?>
                             <tr>
-                                <td colspan="11" class="text-center text-muted py-4">
+                                <td colspan="12" class="text-center text-muted py-4">
                                     <i class="fas fa-info-circle me-2"></i>Nenhum log encontrado.
                                 </td>
                             </tr>
@@ -341,6 +353,10 @@ $queryString = http_build_query($getParams);
                 foreach ($this->data['detalhes_registro'] as $det) {
                     $grupos[$det['log_alteracao_id']][] = $det;
                 }
+                $hashPorId = [];
+                foreach ($this->data['logs'] as $logHash) {
+                    $hashPorId[(int) ($logHash['id'] ?? 0)] = $logHash;
+                }
                 ?>
                 <hr class="my-4">
                 <h5>Detalhes das modificações deste registro (agrupados por instância)</h5>
@@ -372,8 +388,13 @@ $queryString = http_build_query($getParams);
                             <?php foreach ($grupos as $logId => $detalhes): ?>
                                 <tr class="table-active">
                                     <td colspan="7">
+                                        <?php $origemHash = $hashPorId[(int) $logId] ?? []; ?>
                                         <strong>Instância <?= $instancia++; ?></strong>
                                         &mdash; ID Log: <?= $logId; ?>
+                                        <div class="text-break" style="font-family:monospace;font-size:12px;font-weight:normal;">
+                                            Hash anterior: <?= htmlspecialchars((string) ($origemHash['prev_hash'] ?? '')) ?><br>
+                                            Hash do registro: <?= htmlspecialchars((string) ($origemHash['row_hash'] ?? '')) ?>
+                                        </div>
                                     </td>
                                 </tr>
                                 <?php foreach ($detalhes as $det): ?>
@@ -507,6 +528,21 @@ $queryString = http_build_query($getParams);
                                                 </div>
                                                 <div class="ms-4">
                                                     <span class="badge bg-danger text-white"><?= htmlspecialchars($log['ip']) ?></span>
+                                                </div>
+                                            </div>
+                                            <div class="col-12">
+                                                <div class="d-flex align-items-center mb-2">
+                                                    <i class="fas fa-fingerprint text-dark me-2"></i>
+                                                    <span class="fw-semibold">Hash:</span>
+                                                </div>
+                                                <?php
+                                                $hashCompleto = (string) ($log['row_hash'] ?? '');
+                                                $hashCurto = strlen($hashCompleto) > 18
+                                                    ? substr($hashCompleto, 0, 8) . '…' . substr($hashCompleto, -6)
+                                                    : $hashCompleto;
+                                                ?>
+                                                <div class="ms-4" style="font-family:monospace;font-size:12px;" title="<?= htmlspecialchars($hashCompleto) ?>">
+                                                    <?= $hashCurto !== '' ? htmlspecialchars($hashCurto) : '—' ?>
                                                 </div>
                                             </div>
                                             <div class="col-12">
@@ -649,70 +685,51 @@ $queryString = http_build_query($getParams);
     font-size: 0.8em;
 }
 
-/* Garantir que todas as colunas fiquem visíveis */
-.table-responsive {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+.log-desktop.table-responsive {
+    overflow-x: clip;
 }
 
 #logAlteracoesTable {
-    min-width: 100%;
+    width: 100%;
+    min-width: 0;
     table-layout: fixed;
 }
 
-/* Ajustar larguras específicas das colunas */
-#logAlteracoesTable th:nth-child(1), #logAlteracoesTable td:nth-child(1) { width: 5%; min-width: 50px; }
-#logAlteracoesTable th:nth-child(2), #logAlteracoesTable td:nth-child(2) { width: 12%; min-width: 100px; }
-#logAlteracoesTable th:nth-child(3), #logAlteracoesTable td:nth-child(3) { width: 8%; min-width: 70px; }
-#logAlteracoesTable th:nth-child(4), #logAlteracoesTable td:nth-child(4) { width: 15%; min-width: 120px; }
-#logAlteracoesTable th:nth-child(5), #logAlteracoesTable td:nth-child(5) { width: 15%; min-width: 120px; }
-#logAlteracoesTable th:nth-child(6), #logAlteracoesTable td:nth-child(6) { width: 12%; min-width: 100px; }
-#logAlteracoesTable th:nth-child(7), #logAlteracoesTable td:nth-child(7) { width: 8%; min-width: 70px; }
-#logAlteracoesTable th:nth-child(8), #logAlteracoesTable td:nth-child(8) { width: 10%; min-width: 80px; }
-#logAlteracoesTable th:nth-child(9), #logAlteracoesTable td:nth-child(9) { width: 8%; min-width: 70px; }
-#logAlteracoesTable th:nth-child(10), #logAlteracoesTable td:nth-child(10) { width: 7%; min-width: 60px; }
-
-/* CSS específico para colunas com texto longo */
-#logAlteracoesTable th:nth-child(4), #logAlteracoesTable td:nth-child(4) {
-    word-wrap: break-word !important;
-    word-break: break-word !important;
-    white-space: normal !important;
-    overflow-wrap: break-word !important;
-    hyphens: auto !important;
-    line-height: 1.3 !important;
+#logAlteracoesTable th,
+#logAlteracoesTable td {
+    vertical-align: middle;
 }
 
-/* Otimizar para telas menores */
-@media (max-width: 1200px) {
-    #logAlteracoesTable th:nth-child(4), #logAlteracoesTable td:nth-child(4) { 
-        width: 12%; 
-        min-width: 100px; 
-    }
-    #logAlteracoesTable th:nth-child(5), #logAlteracoesTable td:nth-child(5) { 
-        width: 12%; 
-        min-width: 100px; 
-    }
+#logAlteracoesTable th:nth-child(1), #logAlteracoesTable td:nth-child(1) { width: 6%; }
+#logAlteracoesTable th:nth-child(2), #logAlteracoesTable td:nth-child(2) { width: 13%; }
+#logAlteracoesTable th:nth-child(3), #logAlteracoesTable td:nth-child(3) { width: 6%; }
+#logAlteracoesTable th:nth-child(4), #logAlteracoesTable td:nth-child(4) { width: 18%; }
+#logAlteracoesTable th:nth-child(5), #logAlteracoesTable td:nth-child(5) { width: 11%; }
+#logAlteracoesTable th:nth-child(6), #logAlteracoesTable td:nth-child(6) { width: 8%; }
+#logAlteracoesTable th:nth-child(7), #logAlteracoesTable td:nth-child(7) { width: 7%; }
+#logAlteracoesTable th:nth-child(8), #logAlteracoesTable td:nth-child(8) { width: 8%; }
+#logAlteracoesTable th:nth-child(9), #logAlteracoesTable td:nth-child(9) { width: 8%; }
+#logAlteracoesTable th:nth-child(10), #logAlteracoesTable td:nth-child(10) { width: 8%; }
+#logAlteracoesTable th:nth-child(11), #logAlteracoesTable td:nth-child(11) { width: 4%; text-align: center; }
+#logAlteracoesTable th:nth-child(12), #logAlteracoesTable td:nth-child(12) { width: 3%; text-align: center; }
+
+#logAlteracoesTable td:nth-child(2),
+#logAlteracoesTable td:nth-child(4),
+#logAlteracoesTable td:nth-child(5),
+#logAlteracoesTable td:nth-child(9),
+#logAlteracoesTable td:nth-child(10),
+.log-wrap {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    line-height: 1.3;
 }
 
-@media (max-width: 992px) {
-    .table td {
-        font-size: 0.85em;
-        padding: 6px 4px;
-    }
-    
-    #logAlteracoesTable th:nth-child(2), #logAlteracoesTable td:nth-child(2) { 
-        width: 10%; 
-        min-width: 80px; 
-    }
-    #logAlteracoesTable th:nth-child(4), #logAlteracoesTable td:nth-child(4) { 
-        width: 14%; 
-        min-width: 100px; 
-        font-size: 0.8em;
-    }
-    #logAlteracoesTable th:nth-child(5), #logAlteracoesTable td:nth-child(5) { 
-        width: 12%; 
-        min-width: 100px; 
-    }
+#logAlteracoesTable td.log-hash {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 /* Estilos para badges */

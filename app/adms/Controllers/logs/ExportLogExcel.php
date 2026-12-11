@@ -26,8 +26,12 @@ class ExportLogExcel
             $detalhes = $detRepo->getByLogIds($logIds);
 
             // Cabeçalhos
-            $headers = ['Instância', 'ID Log', 'Data', 'Tipo', 'Campo modificado', 'Valor anterior', 'Novo valor', 'Usuário'];
+            $headers = ['Instância', 'ID Log', 'Data', 'Tipo', 'Campo modificado', 'Valor anterior', 'Novo valor', 'Usuário', 'Hash anterior', 'Hash do registro'];
             $sheet->fromArray($headers, null, 'A1');
+            $hashPorLog = [];
+            foreach ($logs as $log) {
+                $hashPorLog[(int) $log['id']] = $log;
+            }
 
             // Agrupar por instância
             $grupos = [];
@@ -48,6 +52,9 @@ class ExportLogExcel
                     $sheet->setCellValue('F' . $row, $det['valor_anterior'] ?? '');
                     $sheet->setCellValue('G' . $row, $det['valor_novo'] ?? '');
                     $sheet->setCellValue('H' . $row, $det['usuario_nome'] ?? '');
+                    $origem = $hashPorLog[(int) $logId] ?? [];
+                    $sheet->setCellValue('I' . $row, $origem['prev_hash'] ?? '');
+                    $sheet->setCellValue('J' . $row, $origem['row_hash'] ?? '');
                     $row++;
                 }
                 $instancia++;
@@ -55,7 +62,7 @@ class ExportLogExcel
         } else {
             // Export padrão de instâncias
             // Cabeçalhos
-            $headers = ['ID', 'Tabela', 'ID Objeto', 'Identificador', 'Usuário', 'Data/Hora', 'Tipo', 'IP', 'User Agent'];
+            $headers = ['ID', 'Tabela', 'ID Objeto', 'Identificador', 'Usuário', 'Data/Hora', 'Tipo', 'IP', 'User Agent', 'Hash anterior', 'Hash do registro'];
             $sheet->fromArray($headers, null, 'A1');
             // Dados
             $row = 2;
@@ -69,6 +76,8 @@ class ExportLogExcel
                 $sheet->setCellValue('G' . $row, $log['tipo_operacao']);
                 $sheet->setCellValue('H' . $row, $log['ip']);
                 $sheet->setCellValue('I' . $row, $log['user_agent']);
+                $sheet->setCellValue('J' . $row, $log['prev_hash'] ?? '');
+                $sheet->setCellValue('K' . $row, $log['row_hash'] ?? '');
                 $row++;
             }
         }

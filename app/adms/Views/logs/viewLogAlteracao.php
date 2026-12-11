@@ -98,6 +98,32 @@ if ($tipoOperacao === 'INSERT') {
                         </div>
                     </div>
                 </div>
+                <?php
+                $hashAnterior = trim((string) ($this->data['log']['prev_hash'] ?? ''));
+                $hashRegistro = trim((string) ($this->data['log']['row_hash'] ?? ''));
+                ?>
+                <div class="col-12">
+                    <div class="info-item">
+                        <div class="info-label">
+                            <i class="fas fa-link text-dark me-2"></i>
+                            <strong>Hash anterior:</strong>
+                        </div>
+                        <div class="info-value" style="font-family:monospace;word-break:break-all;">
+                            <?= $hashAnterior !== '' ? htmlspecialchars($hashAnterior) : 'Primeiro registro da cadeia' ?>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12">
+                    <div class="info-item">
+                        <div class="info-label">
+                            <i class="fas fa-fingerprint text-dark me-2"></i>
+                            <strong>Hash deste registro:</strong>
+                        </div>
+                        <div class="info-value" style="font-family:monospace;word-break:break-all;">
+                            <?= $hashRegistro !== '' ? htmlspecialchars($hashRegistro) : 'Sem hash' ?>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <h5 class="mt-4 mb-3">Campos Alterados</h5>

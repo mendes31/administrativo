@@ -33,7 +33,9 @@ class ExportLogCsv
             'Data/Hora',
             'Tipo',
             'IP',
-            'User Agent'
+            'User Agent',
+            'Hash anterior',
+            'Hash do registro'
         ], ';');
         
         // Dados
@@ -47,7 +49,9 @@ class ExportLogCsv
                 date('d/m/Y H:i:s', strtotime($log['data_alteracao'])),
                 $log['tipo_operacao'],
                 $log['ip'],
-                $log['user_agent']
+                $log['user_agent'],
+                $log['prev_hash'] ?? '',
+                $log['row_hash'] ?? ''
             ], ';');
         }
         

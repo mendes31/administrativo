@@ -53,9 +53,13 @@ class RequestHelper
     {
         $ip = self::getClientIp();
         
-        // Não tentar resolver hostname para IPs inválidos ou localhost
+        // Não tentar resolver hostname para IPs inválidos, localhost ou rede interna.
+        // A consulta reversa em IP privado segura a página por vários segundos.
         if (!$ip || $ip === '0.0.0.0' || $ip === '127.0.0.1' || $ip === '::1') {
             return 'localhost';
+        }
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+            return 'N/A';
         }
 
         try {

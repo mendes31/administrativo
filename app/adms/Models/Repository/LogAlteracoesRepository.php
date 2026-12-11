@@ -587,22 +587,136 @@ class LogAlteracoesRepository extends DbConnection
 
     public function primeiraQuebraDeCadeia(): ?int
     {
-        $sql = "SELECT id FROM (
-                    SELECT id, prev_hash, row_hash,
-                           LAG(row_hash) OVER (ORDER BY id) AS hash_anterior,
-                           ROW_NUMBER() OVER (ORDER BY id) AS seq
-                    FROM adms_log_alteracoes
-                ) cadeia
-                WHERE (seq = 1 AND prev_hash IS NOT NULL)
-                   OR (seq > 1 AND (row_hash IS NULL OR prev_hash IS NULL OR prev_hash <> hash_anterior))
-                LIMIT 1";
         try {
-            $stmt = $this->getConnection()->query($sql);
-            $row = $stmt ? $stmt->fetch(PDO::FETCH_ASSOC) : false;
+            $stmt = $this->getConnection()->query(
+                'SELECT id, row_hash FROM adms_log_alteracoes ORDER BY id DESC LIMIT 1'
+            );
+            $ultimo = $stmt ? $stmt->fetch(PDO::FETCH_ASSOC) : false;
+            if (!$ultimo) {
+                return null;
+            }
 
-            return $row ? (int) $row['id'] : null;
+            $maxId = (int) $ultimo['id'];
+            $hashUltimo = (string) ($ultimo['row_hash'] ?? '');
+            $cache = $this->lerCacheCadeia();
+            $ate = (int) ($cache['checked_until_id'] ?? 0);
+
+            if ($cache !== null && $ate === $maxId) {
+                $quebra = $cache['quebra_id'] ?? null;
+
+                return ($quebra === null || $quebra === '') ? null : (int) $quebra;
+            }
+
+            if ($cache !== null && $ate > 0 && $ate < $maxId && empty($cache['quebra_id'])) {
+                $resultado = $this->varrerCadeiaDesde($ate, (string) ($cache['last_hash'] ?? ''));
+            } elseif ($hashUltimo === '') {
+                $resultado = [
+                    'checked_until_id' => $maxId,
+                    'last_hash' => '',
+                    'quebra_id' => $maxId,
+                    'checked_at' => time(),
+                ];
+            } else {
+                $resultado = [
+                    'checked_until_id' => $maxId,
+                    'last_hash' => $hashUltimo,
+                    'quebra_id' => null,
+                    'checked_at' => time(),
+                ];
+            }
+
+            $this->gravarCacheCadeia($resultado);
+            $quebra = $resultado['quebra_id'] ?? null;
+
+            return ($quebra === null || $quebra === '') ? null : (int) $quebra;
         } catch (\Throwable $e) {
             return null;
         }
+    }
+
+    /**
+     * @return array{checked_until_id:int,last_hash:string,quebra_id:?int,checked_at:int}|null
+     */
+    private function lerCacheCadeia(): ?array
+    {
+        $arquivo = $this->arquivoCacheCadeia();
+        if (!is_file($arquivo)) {
+            return null;
+        }
+        $json = file_get_contents($arquivo);
+        $dados = is_string($json) ? json_decode($json, true) : null;
+        if (!is_array($dados) || !isset($dados['checked_until_id'])) {
+            return null;
+        }
+
+        return $dados;
+    }
+
+    /**
+     * @param array{checked_until_id:int,last_hash:string,quebra_id:?int,checked_at:int} $dados
+     */
+    private function gravarCacheCadeia(array $dados): void
+    {
+        $arquivo = $this->arquivoCacheCadeia();
+        $pasta = dirname($arquivo);
+        if (!is_dir($pasta) && !@mkdir($pasta, 0775, true) && !is_dir($pasta)) {
+            return;
+        }
+        $json = json_encode($dados, JSON_UNESCAPED_UNICODE);
+        if ($json === false) {
+            return;
+        }
+        file_put_contents($arquivo, $json, LOCK_EX);
+    }
+
+    private function arquivoCacheCadeia(): string
+    {
+        return dirname(__DIR__, 4) . '/storage/cache/trilha_cadeia.json';
+    }
+
+    /**
+     * @return array{checked_until_id:int,last_hash:string,quebra_id:?int,checked_at:int}
+     */
+    private function varrerCadeiaDesde(int $aposId, string $hashAnterior): array
+    {
+        $ultimoId = $aposId;
+        $ultimoHash = $hashAnterior;
+
+        while (true) {
+            $stmt = $this->getConnection()->prepare(
+                'SELECT id, prev_hash, row_hash FROM adms_log_alteracoes WHERE id > :id ORDER BY id ASC LIMIT 500'
+            );
+            $stmt->bindValue(':id', $ultimoId, PDO::PARAM_INT);
+            $stmt->execute();
+            $linhas = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            if ($linhas === []) {
+                break;
+            }
+            foreach ($linhas as $linha) {
+                $id = (int) $linha['id'];
+                $prev = $linha['prev_hash'] === null ? '' : (string) $linha['prev_hash'];
+                $hash = (string) ($linha['row_hash'] ?? '');
+                if ($hash === '' || $prev !== $ultimoHash) {
+                    return [
+                        'checked_until_id' => $ultimoId,
+                        'last_hash' => $ultimoHash,
+                        'quebra_id' => $id,
+                        'checked_at' => time(),
+                    ];
+                }
+                $ultimoId = $id;
+                $ultimoHash = $hash;
+            }
+            if (count($linhas) < 500) {
+                break;
+            }
+        }
+
+        return [
+            'checked_until_id' => $ultimoId,
+            'last_hash' => $ultimoHash,
+            'quebra_id' => null,
+            'checked_at' => time(),
+        ];
     }
 } 

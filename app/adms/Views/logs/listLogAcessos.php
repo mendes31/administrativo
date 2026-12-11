@@ -133,16 +133,16 @@ $queryString = http_build_query($getParams);
                                             default => 'badge bg-secondary'
                                         };
                                         ?>
-                                        <span class="<?= $tipoClass ?>"><?= htmlspecialchars($log['tipo_acesso']) ?></span>
+                                        <span class="<?= $tipoClass ?>"><?= htmlspecialchars((string) ($log['tipo_acesso'] ?? '')) ?></span>
                                     </td>
                                     <td class="text-start ps-2">
-                                        <i class="fas fa-globe text-danger me-1"></i><?= htmlspecialchars($log['ip']) ?>
+                                        <i class="fas fa-globe text-danger me-1"></i><?= htmlspecialchars((string) ($log['ip'] ?? '')) ?>
                                     </td>
                                     <td class="text-start text-break ps-2 log-cell-long">
                                         <i class="fas fa-server text-primary me-1"></i><?= htmlspecialchars($log['hostname'] ?? 'N/A') ?>
                                     </td>
                                     <td class="text-start text-break ps-2 log-cell-long">
-                                        <i class="fas fa-desktop text-secondary me-1"></i><?= htmlspecialchars($log['user_agent']) ?>
+                                        <i class="fas fa-desktop text-secondary me-1"></i><?= htmlspecialchars((string) ($log['user_agent'] ?? '')) ?>
                                     </td>
                                     <td class="text-start ps-2">
                                         <i class="fas fa-calendar-alt text-warning me-1"></i><?= date('d/m/Y H:i:s', strtotime($log['data_acesso'])) ?>
@@ -230,7 +230,7 @@ $queryString = http_build_query($getParams);
                                                 default => 'badge bg-secondary'
                                             };
                                             ?>
-                                            <span class="<?= $tipoClass ?>"><?= htmlspecialchars($log['tipo_acesso']) ?></span>
+                                            <span class="<?= $tipoClass ?>"><?= htmlspecialchars((string) ($log['tipo_acesso'] ?? '')) ?></span>
                                         </div>
                                     </div>
                                     <div class="col-12">
@@ -270,7 +270,7 @@ $queryString = http_build_query($getParams);
                                                     <span class="fw-semibold text-danger">IP:</span>
                                                 </div>
                                                 <div class="ms-4">
-                                                    <span class="badge bg-danger text-white"><?= htmlspecialchars($log['ip']) ?></span>
+                                                    <span class="badge bg-danger text-white"><?= htmlspecialchars((string) ($log['ip'] ?? '')) ?></span>
                                                 </div>
                                             </div>
                                             <div class="col-12">
@@ -288,7 +288,7 @@ $queryString = http_build_query($getParams);
                                                     <span class="fw-semibold text-secondary">User Agent:</span>
                                                 </div>
                                                 <div class="ms-4">
-                                                    <div class="small text-break text-muted"><?= htmlspecialchars($log['user_agent']) ?></div>
+                                                    <div class="small text-break text-muted"><?= htmlspecialchars((string) ($log['user_agent'] ?? '')) ?></div>
                                                 </div>
                                             </div>
                                         </div>
@@ -376,7 +376,6 @@ $queryString = http_build_query($getParams);
     background-color: #28a745 !important;
     color: white !important;
     border-color: #1e7e34 !important;
-    white-space: nowrap;
 }
 
 .table td {
@@ -389,71 +388,40 @@ $queryString = http_build_query($getParams);
 .table th {
     text-align: left;
     padding-left: 8px;
-    white-space: nowrap;
 }
 
-/* Garantir que todas as colunas fiquem visíveis */
-.table-responsive {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+.log-desktop.table-responsive {
+    overflow-x: clip;
 }
 
 #logTable {
-    min-width: 100%;
+    width: 100%;
+    min-width: 0;
     table-layout: fixed;
 }
 
-/* Ajustar larguras específicas das colunas */
-#logTable th:nth-child(1), #logTable td:nth-child(1) { width: 5%; min-width: 50px; }
-#logTable th:nth-child(2), #logTable td:nth-child(2) { width: 18%; min-width: 120px; }
-#logTable th:nth-child(3), #logTable td:nth-child(3) { width: 20%; min-width: 150px; }
-#logTable th:nth-child(4), #logTable td:nth-child(4) { width: 10%; min-width: 80px; }
-#logTable th:nth-child(5), #logTable td:nth-child(5) { width: 12%; min-width: 100px; }
-#logTable th:nth-child(6), #logTable td:nth-child(6) { width: 20%; min-width: 150px; }
-#logTable th:nth-child(7), #logTable td:nth-child(7) { width: 15%; min-width: 120px; }
+#logTable th:nth-child(1), #logTable td:nth-child(1) { width: 5%; }
+#logTable th:nth-child(2), #logTable td:nth-child(2) { width: 12%; }
+#logTable th:nth-child(3), #logTable td:nth-child(3) { width: 16%; }
+#logTable th:nth-child(4), #logTable td:nth-child(4) { width: 10%; }
+#logTable th:nth-child(5), #logTable td:nth-child(5) { width: 9%; }
+#logTable th:nth-child(6), #logTable td:nth-child(6) { width: 10%; }
+#logTable th:nth-child(7), #logTable td:nth-child(7) { width: 26%; }
+#logTable th:nth-child(8), #logTable td:nth-child(8) { width: 12%; }
 
-/* CSS específico para coluna User Agent */
-#logTable th:nth-child(6), #logTable td:nth-child(6) {
-    word-wrap: break-word !important;
-    word-break: break-word !important;
-    white-space: normal !important;
-    overflow-wrap: break-word !important;
-    hyphens: auto !important;
-    line-height: 1.3 !important;
-    max-width: 200px !important;
+#logTable td:nth-child(2),
+#logTable td:nth-child(3),
+#logTable td:nth-child(4),
+#logTable td:nth-child(6),
+#logTable td:nth-child(7) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    line-height: 1.3;
 }
 
-/* Otimizar para telas menores */
-@media (max-width: 1200px) {
-    #logTable th:nth-child(6), #logTable td:nth-child(6) { 
-        width: 18%; 
-        min-width: 140px; 
-    }
-    #logTable th:nth-child(7), #logTable td:nth-child(7) { 
-        width: 15%; 
-        min-width: 120px; 
-    }
-}
-
-@media (max-width: 992px) {
-    .table td {
-        font-size: 0.85em;
-        padding: 6px 4px;
-    }
-    
-    #logTable th:nth-child(2), #logTable td:nth-child(2) { 
-        width: 15%; 
-        min-width: 100px; 
-    }
-    #logTable th:nth-child(3), #logTable td:nth-child(3) { 
-        width: 18%; 
-        min-width: 120px; 
-    }
-    #logTable th:nth-child(6), #logTable td:nth-child(6) { 
-        width: 16%; 
-        min-width: 120px; 
-        font-size: 0.8em;
-    }
+#logTable td:nth-child(4) .badge {
+    white-space: normal;
 }
 
 /* Estilos para badges */

@@ -114,9 +114,11 @@ class ExportLogPdf
                 . '<th style="width:10%;">ID Log</th>'
                 . '<th style="width:18%;">Data/Hora</th>'
                 . '<th style="width:10%;">Tipo</th>'
-                . '<th style="width:14%;">Usuário</th>'
-                . '<th style="width:12%;">IP</th>'
-                . '<th>Hostname</th>'
+                . '<th style="width:12%;">Usuário</th>'
+                . '<th style="width:10%;">IP</th>'
+                . '<th style="width:10%;">Hostname</th>'
+                . '<th>Hash anterior</th>'
+                . '<th>Hash do registro</th>'
                 . '</tr></thead><tbody>';
 
             $instancia = 1;
@@ -129,10 +131,12 @@ class ExportLogPdf
                     . '<td>' . htmlspecialchars($log['usuario_nome'] ?: $log['usuario_id']) . '</td>'
                     . '<td>' . htmlspecialchars($log['ip']) . '</td>'
                     . '<td>' . htmlspecialchars($log['hostname'] ?? '') . '</td>'
+                    . '<td style="font-size:8px;word-break:break-all;">' . htmlspecialchars((string) ($log['prev_hash'] ?? '')) . '</td>'
+                    . '<td style="font-size:8px;word-break:break-all;">' . htmlspecialchars((string) ($log['row_hash'] ?? '')) . '</td>'
                     . '</tr>';
             }
             if (empty($logs)) {
-                $tableInst .= '<tr><td colspan="7" style="text-align:center;color:#888;">Nenhuma instância encontrada.</td></tr>';
+                $tableInst .= '<tr><td colspan="9" style="text-align:center;color:#888;">Nenhuma instância encontrada.</td></tr>';
             }
             $tableInst .= '</tbody></table>';
 
@@ -145,9 +149,18 @@ class ExportLogPdf
                 . '<th style="width:27%;">Novo valor</th><th style="width:12%;">Usuário</th>'
                 . '</tr></thead><tbody>';
 
+            $hashPorLog = [];
+            foreach ($logs as $log) {
+                $hashPorLog[(int) $log['id']] = $log;
+            }
             $instancia = 1;
             foreach ($grupos as $logId => $lista) {
-                $tableDet .= '<tr style="background:#f5f5f5;font-weight:bold;"><td colspan="7">Instância ' . $instancia++ . ' — ID Log: ' . $logId . '</td></tr>';
+                $origem = $hashPorLog[(int) $logId] ?? [];
+                $tableDet .= '<tr style="background:#f5f5f5;font-weight:bold;"><td colspan="7">Instância ' . $instancia++
+                    . ' — ID Log: ' . $logId
+                    . '<br>Hash anterior: ' . htmlspecialchars((string) ($origem['prev_hash'] ?? ''))
+                    . '<br>Hash do registro: ' . htmlspecialchars((string) ($origem['row_hash'] ?? ''))
+                    . '</td></tr>';
                 foreach ($lista as $det) {
                     $tipo = strtoupper($det['tipo_operacao'] ?? '');
                     $tableDet .= '<tr>'
@@ -175,7 +188,7 @@ class ExportLogPdf
             $html = '<h2 style="text-align:center;">Log de Modificações</h2>';
             $html .= '<table border="1" cellpadding="5" cellspacing="0" width="100%" style="font-size:12px; border-collapse:collapse;">';
             $html .= '<thead><tr style="background:#f0f0f0;">';
-            $html .= '<th>ID</th><th>Tabela</th><th>ID Objeto</th><th>Identificador</th><th>Usuário</th><th>Data/Hora</th><th>Tipo</th><th>IP</th><th>User Agent</th>';
+            $html .= '<th>ID</th><th>Tabela</th><th>ID Objeto</th><th>Identificador</th><th>Usuário</th><th>Data/Hora</th><th>Tipo</th><th>IP</th><th>User Agent</th><th>Hash anterior</th><th>Hash do registro</th>';
             $html .= '</tr></thead><tbody>';
             foreach ($logs as $log) {
                 $html .= '<tr>';
@@ -188,10 +201,12 @@ class ExportLogPdf
                 $html .= '<td>' . htmlspecialchars($log['tipo_operacao']) . '</td>';
                 $html .= '<td>' . htmlspecialchars($log['ip']) . '</td>';
                 $html .= '<td>' . htmlspecialchars($log['user_agent']) . '</td>';
+                $html .= '<td style="font-size:8px;word-break:break-all;">' . htmlspecialchars((string) ($log['prev_hash'] ?? '')) . '</td>';
+                $html .= '<td style="font-size:8px;word-break:break-all;">' . htmlspecialchars((string) ($log['row_hash'] ?? '')) . '</td>';
                 $html .= '</tr>';
             }
             if (empty($logs)) {
-                $html .= '<tr><td colspan="9" style="text-align:center; color:#888;">Nenhum log encontrado.</td></tr>';
+                $html .= '<tr><td colspan="11" style="text-align:center; color:#888;">Nenhum log encontrado.</td></tr>';
             }
             $html .= '</tbody></table>';
         }
