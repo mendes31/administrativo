@@ -40,6 +40,9 @@ public sealed class RespostaImpressao
     [JsonPropertyName("numero_copia")]
     public string? NumeroCopia { get; set; }
 
+    [JsonPropertyName("registro")]
+    public int Registro { get; set; }
+
     [JsonPropertyName("marca")]
     public string Marca { get; set; } = "";
 }
@@ -83,6 +86,8 @@ public sealed class ClienteTiaraju
 
         _token = sessao.Token;
         _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", sessao.Token);
+        _http.DefaultRequestHeaders.Remove("X-Tiaraju-Token");
+        _http.DefaultRequestHeaders.Add("X-Tiaraju-Token", sessao.Token);
         return sessao;
     }
 
@@ -94,6 +99,18 @@ public sealed class ClienteTiaraju
         }
 
         var bytes = await _http.GetByteArrayAsync($"{_urlBase}/visualizador/pagina/{numero}");
+        return BitmapDeBytes(bytes);
+    }
+
+    public async Task<ImageSource> PaginaImpressaoAsync(int numero, int registro)
+    {
+        var bytes = await _http.GetByteArrayAsync($"{_urlBase}/visualizador/pagina/{numero}?registro={registro}");
+        return BitmapDeBytes(bytes);
+    }
+
+    public async Task<ImageSource> FolhaImpressaAsync(int registro)
+    {
+        var bytes = await _http.GetByteArrayAsync($"{_urlBase}/visualizador/folha/{registro}");
         return BitmapDeBytes(bytes);
     }
 
@@ -156,14 +173,14 @@ public sealed class ClienteTiaraju
         var caminho = Path.Combine(AppContext.BaseDirectory, "appsettings.json");
         if (!File.Exists(caminho))
         {
-            return "http://192.168.3.77/administrativo";
+            return "http://localhost/administrativo";
         }
 
         var texto = File.ReadAllText(caminho);
         var inicio = texto.IndexOf("http", StringComparison.OrdinalIgnoreCase);
         if (inicio < 0)
         {
-            return "http://192.168.3.77/administrativo";
+            return "http://localhost/administrativo";
         }
 
         var fim = texto.IndexOf('"', inicio);

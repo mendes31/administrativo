@@ -5,6 +5,7 @@ namespace App\adms\Controllers\documents;
 use App\adms\Controllers\Services\PageLayoutService;
 use App\adms\Controllers\Services\Validation\ValidationDocumentService;
 use App\adms\Models\Repository\DocumentsRepository;
+use App\adms\Models\Services\DocumentoArquivoService;
 use App\adms\Models\Repository\GroupsPagesRepository;
 use App\adms\Models\Repository\PackagesRepository;
 use App\adms\Helpers\CSRFHelper;
@@ -97,9 +98,12 @@ class CreateDocument
         $this->data['form']['name_doc'] = $this->data['form']['name'] ?? '';
         $this->data['form']['active'] = $this->data['form']['page_status'] ?? 1;
 
-        // Instanciar a classe de validação dos dados do formulário
         $validationDocument = new ValidationDocumentService();
         $this->data['errors'] = $validationDocument->validate($this->data['form']);
+        $erroArquivo = DocumentoArquivoService::validar($_FILES['arquivo'] ?? []);
+        if ($erroArquivo !== null) {
+            $this->data['errors'][] = $erroArquivo;
+        }
 
         // Se houver erros, recarregar a view com erros
         if (!empty($this->data['errors'])) {
@@ -113,7 +117,11 @@ class CreateDocument
 
         // Se a criação do documento for bem-sucedida
         if ($result) {
-            // Mensagem de sucesso
+            $enviado = $_FILES['arquivo'] ?? [];
+            if ((int) ($enviado['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE && ($enviado['name'] ?? '') !== '') {
+                $arquivo = DocumentoArquivoService::guardar((int) $result, $enviado);
+                $documentCreate->gravarArquivo((int) $result, $arquivo);
+            }
             $_SESSION['success'] = "Documento cadastrado com sucesso!";
 
             // Redirecionar para a página de visualização do documento recém-criado

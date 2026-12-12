@@ -3,12 +3,13 @@
 namespace App\adms\Controllers\documents;
 
 use App\adms\Controllers\Services\PageLayoutService;
-use App\adms\Controllers\Services\Validation\ValidationPageService;
+use App\adms\Controllers\Services\Validation\ValidationDocumentService;
 use App\adms\Helpers\CSRFHelper;
 use App\adms\Helpers\GenerateLog;
 use App\adms\Models\Repository\GroupsPagesRepository;
 use App\adms\Models\Repository\PackagesRepository;
 use App\adms\Models\Repository\DocumentsRepository;
+use App\adms\Models\Services\DocumentoArquivoService;
 use App\adms\Views\Services\LoadViewService;
 
 /**
@@ -41,31 +42,26 @@ class UpdateDocument
         // Receber os dados do formulário
         $this->data['form'] = filter_input_array(INPUT_POST, FILTER_DEFAULT);
 
-        // Verificar a validade do token CSRF e a existência do ID do documento
-        if (!isset($this->data['form']['csrf_token']) 
-            || !CSRFHelper::validateCSRFToken('form_update_document', $this->data['form']['csrf_token']) 
-            || !isset($this->data['form']['id'])) {
+        if (is_array($this->data['form']) && isset($this->data['form']['csrf_token'])) {
+            if (!CSRFHelper::validateCSRFToken('form_update_document', $this->data['form']['csrf_token'])) {
+                $_SESSION['error'] = 'Não foi possível confirmar o formulário. Abra a edição de novo.';
+                header("Location: {$_ENV['URL_ADM']}update-document/$id");
+                return;
+            }
+            $this->data['form']['id'] = (int) $id;
+            $this->editDocument();
+            return;
+        }
 
-            // Registrar um log de erro
-            GenerateLog::generateLog("error", "Documento não encontrado.", ['id' => (int) $this->data['form']['id']]);
+        $viewDocument = new DocumentsRepository();
+        $this->data['form'] = $viewDocument->getDocument((int) $id);
+        if (!$this->data['form']) {
+            GenerateLog::generateLog("error", "Documento não encontrado", ['id' => (int) $id]);
+            $_SESSION['error'] = "Documento não encontrado!";
             header("Location: {$_ENV['URL_ADM']}list-documents");
             return;
         }
 
-        // Recuperar o registro do documento
-            $viewDocument = new DocumentsRepository();
-            $this->data['form'] = $viewDocument->getDocument((int) $id);
-
-            // Verificar se o documento foi encontrado
-            if (!$this->data['form']) {
-                // Registrar o erro e redirecionar
-                GenerateLog::generateLog("error", "Documento não encontrado", ['id' => (int) $id]);
-                $_SESSION['error'] = "Documento não encontrado!";
-                header("Location: {$_ENV['URL_ADM']}list-documents");
-                return;
-            }
-
-        // Carregar a visualização para edição do documento
         $this->viewDocument();
     }
 
@@ -118,8 +114,14 @@ class UpdateDocument
         unset($this->data['form']['password']);
 
         // Validar os dados do formulário
-        $validationPage = new ValidationPageService();
-        $this->data['errors'] = $validationPage->validate($this->data['form']);
+        $this->data['form']['name_doc'] = $this->data['form']['name'] ?? $this->data['form']['name_doc'] ?? '';
+        $this->data['form']['active'] = $this->data['form']['page_status'] ?? $this->data['form']['active'] ?? 1;
+        $erroArquivo = DocumentoArquivoService::validar($_FILES['arquivo'] ?? []);
+        if ($erroArquivo !== null) {
+            $this->data['errors'][] = $erroArquivo;
+        }
+        $validationDocument = new ValidationDocumentService();
+        $this->data['errors'] = $validationDocument->validate($this->data['form']);
         $assinatura = \App\adms\Models\Services\SensitiveActionService::validarAssinatura(
             trim((string) ($this->data['form']['motivo_codigo'] ?? '')),
             trim((string) ($this->data['form']['motivo_texto'] ?? '')),
@@ -137,6 +139,13 @@ class UpdateDocument
 
         // Atualizar o documento
         $documentUpdate = new DocumentsRepository();
+        $enviado = $_FILES['arquivo'] ?? [];
+        if ((int) ($enviado['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE && ($enviado['name'] ?? '') !== '') {
+            $this->data['form'] = array_merge(
+                $this->data['form'],
+                DocumentoArquivoService::guardar((int) $this->data['form']['id'], $enviado)
+            );
+        }
         $this->data['form']['senha_confirmada'] = '1';
         $result = $documentUpdate->updateDocument($this->data['form']);
 

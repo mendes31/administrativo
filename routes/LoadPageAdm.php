@@ -45,7 +45,7 @@ class LoadPageAdm
      * na base — não confundir estas listas com o cadastro de páginas.
      */
     private array $listPgPublic = [
-        "Login", "Error403", "NewUser", "ForgotPassword", "ResetPassword", "LgpdConsentimentoLogin",
+        "Login", "Error403", "NewUser", "ForgotPassword", "ResetPassword", "LgpdConsentimentoLogin", "Visualizador",
         "MeetingBookingRsvp",
         "PortariaAutorizacaoDecisao",
         "RhVagasPublicas",

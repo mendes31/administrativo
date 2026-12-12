@@ -97,7 +97,12 @@ $filter_cod_doc = htmlspecialchars($_GET['cod_doc'] ?? '');
                                 <th scope="col">ID</th>
                                 <th scope="col">Código</th>
                                 <th scope="col">Nome</th>
-                                <th scope="col">Versão</th>
+                                <th scope="col">Extensão</th>
+                                <th scope="col">Revisão</th>
+                                <th scope="col">Data da revisão</th>
+                                <th scope="col">Data da aprovação</th>
+                                <th scope="col">Tamanho</th>
+                                <th scope="col">Classificação</th>
                                 <th scope="col" class="d-none d-md-table-cell">Status</th>
                                 <th scope="col" class="text-center">Ações</th>
                             </tr>
@@ -113,7 +118,12 @@ $filter_cod_doc = htmlspecialchars($_GET['cod_doc'] ?? '');
                                     <td><?php echo $id; ?></td>
                                     <td><?php echo $cod_doc; ?></td>
                                     <td><?php echo $name_doc; ?></td>
+                                    <td><?php echo !empty($arquivo_extensao) ? strtoupper((string) $arquivo_extensao) : '—'; ?></td>
                                     <td><?php echo $version; ?></td>
+                                    <td><?php echo !empty($data_revisao) ? date('d/m/Y', strtotime((string) $data_revisao)) : '—'; ?></td>
+                                    <td><?php echo !empty($data_aprovacao) ? date('d/m/Y', strtotime((string) $data_aprovacao)) : '—'; ?></td>
+                                    <td><?php echo \App\adms\Models\Services\DocumentoArquivoService::tamanhoLegivel($arquivo_tamanho ?? 0); ?></td>
+                                    <td><?php echo ($classificacao ?? '') === 'controlado' ? "<span class='badge text-bg-warning'>Controlado</span>" : "<span class='badge text-bg-secondary'>Não controlado</span>"; ?></td>
                                     <td class="d-none d-md-table-cell">
                                         <?php echo $active ? "<span class='badge text-bg-success'>Ativa</span>" : "<span class='badge text-bg-danger'>Inativa</span>"; ?>
                                     </td>
@@ -154,6 +164,7 @@ $filter_cod_doc = htmlspecialchars($_GET['cod_doc'] ?? '');
                                         <div class="mb-1"><b>ID:</b> <?= $id ?></div>
                                         <div class="mb-1"><b>Código:</b> <?= $cod_doc ?></div>
                                         <div class="mb-1"><b>Versão:</b> <?= $version ?></div>
+                                        <div class="mb-1"><b>Classificação:</b> <?= ($classificacao ?? '') === 'controlado' ? 'Controlado' : 'Não controlado' ?></div>
                                         <div class="mb-1"><b>Status:</b> <?= $active ? "<span class='badge text-bg-success'>Ativa</span>" : "<span class='badge text-bg-danger'>Inativa</span>" ?></div>
                                     </div>
                                 </div>

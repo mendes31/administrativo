@@ -37,6 +37,7 @@ class ValidationDocumentService
             'name_doc' => 'required',
             'version' => 'required',
             'active' => 'required|boolean',
+            'classificacao' => 'required|in:nao_controlado,controlado',
         ];
 
         // Se o ID estiver presente, adicionar a validação para o ID
@@ -53,6 +54,8 @@ class ValidationDocumentService
             'version:required' => 'O campo versão é obrigatório.',
             'active:required' => 'O campo status é obrigatório.',
             'active:boolean' => 'O campo status deve ser true ou false.',
+            'classificacao:required' => 'Selecione a classificação do documento.',
+            'classificacao:in' => 'A classificação deve ser controlado ou não controlado.',
         ];
 
         // Criar o validador com os dados e regras fornecidos

@@ -35,7 +35,7 @@ class DocumentsRepository extends DbConnection
     public function getAllDocuments(int $page = 1, int $limitResult = 10, string $filterCodDoc = '', string $filterName = '', string $filterVersion = '', string $filterStatus = ''): array
     {
         $offset = max(0, ($page - 1) * $limitResult);
-        $sql = 'SELECT id, cod_doc, name_doc, version, active 
+        $sql = 'SELECT id, cod_doc, name_doc, version, active, classificacao, data_revisao, data_aprovacao, arquivo_nome, arquivo_extensao, arquivo_tamanho
                 FROM adms_documents';
         $where = [];
         $params = [];
@@ -121,7 +121,7 @@ class DocumentsRepository extends DbConnection
     public function getDocument(int $id): array|bool
     {
         // QUERY para recuperar o registro do banco de dados
-        $sql = 'SELECT id, cod_doc, name_doc, version, active, created_at, updated_at
+        $sql = 'SELECT id, cod_doc, name_doc, version, active, classificacao, data_revisao, data_aprovacao, arquivo_nome, arquivo_extensao, arquivo_tamanho, arquivo_caminho, created_at, updated_at
                 FROM adms_documents
                 WHERE id = :id
                 ORDER BY name_doc ASC';
@@ -150,7 +150,7 @@ class DocumentsRepository extends DbConnection
         try {            
 
             // QUERY para cadastrar documento
-            $sql = 'INSERT INTO adms_documents (cod_doc, name_doc, version, active, created_at) VALUES (:cod_doc, :name_doc, :version, :active, :created_at)';
+            $sql = 'INSERT INTO adms_documents (cod_doc, name_doc, version, active, classificacao, data_revisao, data_aprovacao, created_at) VALUES (:cod_doc, :name_doc, :version, :active, :classificacao, :data_revisao, :data_aprovacao, :created_at)';
 
             // Preparar a QUERY
             $stmt = $this->getConnection()->prepare($sql);
@@ -160,6 +160,9 @@ class DocumentsRepository extends DbConnection
             $stmt->bindValue(':name_doc', $data['name_doc'], PDO::PARAM_STR);   
             $stmt->bindValue(':version', $data['version'], PDO::PARAM_STR);
             $stmt->bindValue(':active', $data['active'], PDO::PARAM_BOOL);
+            $stmt->bindValue(':classificacao', self::normalizarClassificacao($data['classificacao'] ?? ''));
+            $this->bindData($stmt, ':data_revisao', self::dataOuNulo($data['data_revisao'] ?? null));
+            $this->bindData($stmt, ':data_aprovacao', self::dataOuNulo($data['data_aprovacao'] ?? null));
             $stmt->bindValue(':created_at', date("Y-m-d H:i:s"));
 
             // Executar a QUERY
@@ -176,6 +179,9 @@ class DocumentsRepository extends DbConnection
                     'name_doc' => $data['name_doc'],
                     'version' => $data['version'],
                     'active' => $data['active'],
+                    'classificacao' => self::normalizarClassificacao($data['classificacao'] ?? ''),
+                    'data_revisao' => self::dataOuNulo($data['data_revisao'] ?? null),
+                    'data_aprovacao' => self::dataOuNulo($data['data_aprovacao'] ?? null),
                     'created_at' => date("Y-m-d H:i:s")
                 ];
                 
@@ -222,10 +228,16 @@ class DocumentsRepository extends DbConnection
                     cod_doc = :cod_doc, 
                     name_doc = :name_doc, 
                     version = :version, 
-                    active = :active, 
+                    active = :active,
+                    classificacao = :classificacao,
+                    data_revisao = :data_revisao,
+                    data_aprovacao = :data_aprovacao,
                     updated_at = :updated_at';
+            $comArquivo = isset($data['arquivo_nome']);
+            if ($comArquivo) {
+                $sql .= ', arquivo_nome = :arquivo_nome, arquivo_extensao = :arquivo_extensao, arquivo_tamanho = :arquivo_tamanho, arquivo_caminho = :arquivo_caminho';
+            }
 
-            // Condição para indicar qual registro editar
             $sql .= ' WHERE id = :id';
 
             // Preparar a QUERY
@@ -236,6 +248,15 @@ class DocumentsRepository extends DbConnection
             $stmt->bindValue(':name_doc', $data['name_doc'], PDO::PARAM_STR);
             $stmt->bindValue(':version', $data['version'], PDO::PARAM_STR);
             $stmt->bindValue(':active', $data['active'], PDO::PARAM_BOOL);
+            $stmt->bindValue(':classificacao', self::normalizarClassificacao($data['classificacao'] ?? ''));
+            $this->bindData($stmt, ':data_revisao', self::dataOuNulo($data['data_revisao'] ?? null));
+            $this->bindData($stmt, ':data_aprovacao', self::dataOuNulo($data['data_aprovacao'] ?? null));
+            if ($comArquivo) {
+                $stmt->bindValue(':arquivo_nome', (string) $data['arquivo_nome']);
+                $stmt->bindValue(':arquivo_extensao', (string) $data['arquivo_extensao']);
+                $stmt->bindValue(':arquivo_tamanho', (int) $data['arquivo_tamanho'], PDO::PARAM_INT);
+                $stmt->bindValue(':arquivo_caminho', (string) $data['arquivo_caminho']);
+            }
             $stmt->bindValue(':updated_at', date("Y-m-d H:i:s"));
             $stmt->bindValue(':id', $data['id'], PDO::PARAM_INT);
 
@@ -250,6 +271,12 @@ class DocumentsRepository extends DbConnection
                     'name_doc' => $data['name_doc'],
                     'version' => $data['version'],
                     'active' => $data['active'],
+                    'classificacao' => self::normalizarClassificacao($data['classificacao'] ?? ''),
+                    'data_revisao' => self::dataOuNulo($data['data_revisao'] ?? null),
+                    'data_aprovacao' => self::dataOuNulo($data['data_aprovacao'] ?? null),
+                    'arquivo_nome' => $data['arquivo_nome'] ?? ($oldData['arquivo_nome'] ?? null),
+                    'arquivo_extensao' => $data['arquivo_extensao'] ?? ($oldData['arquivo_extensao'] ?? null),
+                    'arquivo_tamanho' => $data['arquivo_tamanho'] ?? ($oldData['arquivo_tamanho'] ?? null),
                     'updated_at' => date("Y-m-d H:i:s")
                 ]);
                 
@@ -384,7 +411,7 @@ class DocumentsRepository extends DbConnection
     {
 
         // QUERY para recuperar os registros do banco de dados
-        $sql = 'SELECT id, cod_doc, name_doc, version, active
+        $sql = 'SELECT id, cod_doc, name_doc, version, active, classificacao, data_revisao, data_aprovacao, arquivo_nome, arquivo_extensao, arquivo_tamanho
                 FROM adms_documents
                 ORDER BY name_doc ASC';
 
@@ -396,5 +423,52 @@ class DocumentsRepository extends DbConnection
 
         // Ler os registros e retornar
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public static function normalizarClassificacao(mixed $valor): string
+    {
+        return $valor === 'controlado' ? 'controlado' : 'nao_controlado';
+    }
+
+    public static function rotuloClassificacao(mixed $valor): string
+    {
+        return self::normalizarClassificacao($valor) === 'controlado' ? 'Controlado' : 'Não controlado';
+    }
+
+    public function gravarArquivo(int $id, array $arquivo): bool
+    {
+        $stmt = $this->getConnection()->prepare(
+            'UPDATE adms_documents
+             SET arquivo_nome = :nome, arquivo_extensao = :extensao, arquivo_tamanho = :tamanho, arquivo_caminho = :caminho, updated_at = :updated_at
+             WHERE id = :id'
+        );
+        $stmt->bindValue(':nome', $arquivo['arquivo_nome']);
+        $stmt->bindValue(':extensao', $arquivo['arquivo_extensao']);
+        $stmt->bindValue(':tamanho', (int) $arquivo['arquivo_tamanho'], PDO::PARAM_INT);
+        $stmt->bindValue(':caminho', $arquivo['arquivo_caminho']);
+        $stmt->bindValue(':updated_at', date('Y-m-d H:i:s'));
+        $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+
+        return $stmt->execute();
+    }
+
+    public static function dataOuNulo(mixed $valor): ?string
+    {
+        $texto = trim((string) $valor);
+        if ($texto === '') {
+            return null;
+        }
+        $data = \DateTime::createFromFormat('Y-m-d', substr($texto, 0, 10));
+
+        return $data instanceof \DateTime ? $data->format('Y-m-d') : null;
+    }
+
+    private function bindData(\PDOStatement $stmt, string $chave, ?string $valor): void
+    {
+        if ($valor === null) {
+            $stmt->bindValue($chave, null, PDO::PARAM_NULL);
+            return;
+        }
+        $stmt->bindValue($chave, $valor);
     }
 }

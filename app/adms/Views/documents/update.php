@@ -2,164 +2,121 @@
 
 use App\adms\Helpers\CSRFHelper;
 
+$nome = $this->data['form']['name'] ?? $this->data['form']['name_doc'] ?? '';
+$status = $this->data['form']['page_status'] ?? $this->data['form']['active'] ?? '';
+$classificacao = $this->data['form']['classificacao'] ?? 'nao_controlado';
+$id = $this->data['form']['id'] ?? '';
+
 ?>
 
 <div class="container-fluid px-4">
 
     <div class="mb-1 d-flex flex-column flex-sm-row gap-2">
-        <h2 class="mt-3">Página</h2>
+        <h2 class="mt-3">Documento</h2>
 
         <ol class="breadcrumb mb-3 mt-0 mt-sm-3 ms-auto">
             <li class="breadcrumb-item">
                 <a href="<?php echo $_ENV['URL_ADM']; ?>dashboard" class="text-decoration-none">Dashboard</a>
             </li>
             <li class="breadcrumb-item">
-                <a href="<?php echo $_ENV['URL_ADM']; ?>list-pages" class="text-decoration-none">Páginas</a>
+                <a href="<?php echo $_ENV['URL_ADM']; ?>list-documents" class="text-decoration-none">Documentos</a>
             </li>
             <li class="breadcrumb-item">Editar</li>
-
         </ol>
-
     </div>
 
     <div class="card mb-4 border-light shadow">
 
         <div class="card-header hstack gap-2">
-
             <span>Editar</span>
-
             <span class="ms-auto d-sm-flex flex-row">
-
             <?php
-                if (in_array('ListPages', $this->data['buttonPermission'])) {
-                    echo "<a href='{$_ENV['URL_ADM']}list-pages' class='btn btn-info btn-sm me-1 mb-1'><i class='fa-solid fa-list'></i> Listar</a> ";
+                if (in_array('ListDocuments', $this->data['buttonPermission'])) {
+                    echo "<a href='{$_ENV['URL_ADM']}list-documents' class='btn btn-info btn-sm me-1 mb-1'><i class='fa-solid fa-list'></i> Listar</a> ";
                 }
-
-                $id = ($this->data['form']['id'] ?? '');
-                if (in_array('ViewPage', $this->data['buttonPermission'])) {
-                    echo "<a href='{$_ENV['URL_ADM']}view-page/$id' class='btn btn-primary btn-sm me-1 mb-1'><i class='fa-regular fa-eye'></i> Visualizar</a> ";
+                if (in_array('ViewDocument', $this->data['buttonPermission']) && $id !== '') {
+                    echo "<a href='{$_ENV['URL_ADM']}view-document/$id' class='btn btn-primary btn-sm me-1 mb-1'><i class='fa-regular fa-eye'></i> Visualizar</a> ";
                 }
-                ?>
+            ?>
             </span>
-
         </div>
 
         <div class="card-body">
 
             <?php include './app/adms/Views/partials/alerts.php'; ?>
 
-            <form action="" method="POST" class="row g-3 js-assinatura-eletronica" data-assinatura-pergunta="<?= htmlspecialchars('Deseja realmente salvar a alteração do documento ' . (string) ($this->data['form']['name'] ?? $this->data['form']['name_doc'] ?? '') . '?', ENT_QUOTES, 'UTF-8') ?>">
+            <?php if (!empty($this->data['errors'])): ?>
+                <div class="alert alert-danger">
+                    <?php foreach ($this->data['errors'] as $error) {
+                        echo '<p>' . htmlspecialchars((string) $error, ENT_QUOTES, 'UTF-8') . '</p>';
+                    } ?>
+                </div>
+            <?php endif; ?>
 
-                <input type="hidden" name="csrf_token" value="<?php echo CSRFHelper::generateCSRFToken('form_update_page'); ?>">
+            <form action="" method="POST" enctype="multipart/form-data" class="row g-3 js-assinatura-eletronica" data-assinatura-pergunta="<?= htmlspecialchars('Deseja realmente salvar a alteração do documento ' . $nome . '?', ENT_QUOTES, 'UTF-8') ?>">
 
-                <input type="hidden" name="id" id="id" value="<?php echo $this->data['form']['id'] ?? ''; ?>">
+                <input type="hidden" name="csrf_token" value="<?php echo CSRFHelper::generateCSRFToken('form_update_document'); ?>">
+                <input type="hidden" name="id" id="id" value="<?php echo htmlspecialchars((string) $id, ENT_QUOTES, 'UTF-8'); ?>">
+
+                <div class="col-12">
+                    <label for="cod_doc" class="form-label">Código Documento</label>
+                    <input type="text" name="cod_doc" class="form-control" id="cod_doc" value="<?php echo htmlspecialchars((string) ($this->data['form']['cod_doc'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
+                </div>
 
                 <div class="col-12">
                     <label for="name" class="form-label">Nome</label>
-                    <input type="text" name="name" class="form-control" id="name" placeholder="Nome da página" value="<?php echo $this->data['form']['name'] ?? ''; ?>">
+                    <input type="text" name="name" class="form-control" id="name" value="<?php echo htmlspecialchars((string) $nome, ENT_QUOTES, 'UTF-8'); ?>">
                 </div>
 
-                <div class="col-md-6 col-sm-12">
-                    <label for="controller" class="form-label">Classe (controller PHP)</label>
-                    <input type="text" name="controller" class="form-control" id="controller" placeholder="Ex.: ListUsers, CreateAccessLevel" value="<?php echo $this->data['form']['controller'] ?? ''; ?>" autocomplete="off" spellcheck="false">
-                    <div class="form-text">PascalCase, igual ao arquivo em <code>app/adms/Controllers/{diretório}/</code>.</div>
+                <div class="col-md-4 col-sm-12">
+                    <label for="version" class="form-label">Revisão</label>
+                    <input type="text" name="version" class="form-control" id="version" value="<?php echo htmlspecialchars((string) ($this->data['form']['version'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
                 </div>
 
-                <div class="col-md-6 col-sm-12">
-                    <label for="controller_url" class="form-label">URL (slug)</label>
-                    <input type="text" name="controller_url" class="form-control" id="controller_url" placeholder="Ex.: list-users, create-access-level" value="<?php echo $this->data['form']['controller_url'] ?? ''; ?>" autocomplete="off" spellcheck="false">
-                    <div class="form-text">Kebab-case minúsculo (primeiro segmento da rota).</div>
+                <div class="col-md-4 col-sm-12">
+                    <label for="data_revisao" class="form-label">Data da revisão</label>
+                    <input type="date" name="data_revisao" class="form-control" id="data_revisao" value="<?php echo htmlspecialchars(substr((string) ($this->data['form']['data_revisao'] ?? ''), 0, 10), ENT_QUOTES, 'UTF-8'); ?>">
                 </div>
 
-                <div class="col-12">
-                    <label for="directory" class="form-label">Diretório</label>
-                    <input type="text" name="directory" class="form-control" id="directory" placeholder="Ex.: users, accessLevels, logs" value="<?php echo $this->data['form']['directory'] ?? ''; ?>" autocomplete="off" spellcheck="false">
-                    <div class="form-text">Pasta sob <code>Controllers/</code> (mesma caixa do disco no Linux).</div>
+                <div class="col-md-4 col-sm-12">
+                    <label for="data_aprovacao" class="form-label">Data da aprovação</label>
+                    <input type="date" name="data_aprovacao" class="form-control" id="data_aprovacao" value="<?php echo htmlspecialchars(substr((string) ($this->data['form']['data_aprovacao'] ?? ''), 0, 10), ENT_QUOTES, 'UTF-8'); ?>">
                 </div>
 
                 <div class="col-12">
-                    <label for="obs" class="form-label">Observação</label>
-                    <textarea name="obs" class="form-control" id="obs" placeholder="Observação da página" rows="3"><?php echo $this->data['form']['obs'] ?? ''; ?></textarea>
+                    <label for="arquivo" class="form-label">Arquivo</label>
+                    <input type="file" name="arquivo" class="form-control" id="arquivo" accept=".pdf,.doc,.docx,.xls,.xlsx">
+                    <div class="form-text">
+                        <?php if (!empty($this->data['form']['arquivo_nome'])) { ?>
+                            Arquivo atual: <?php echo htmlspecialchars((string) $this->data['form']['arquivo_nome'], ENT_QUOTES, 'UTF-8'); ?>.
+                            Envie outro só para substituir.
+                        <?php } else { ?>
+                            Este registro ainda não tem arquivo. Envie PDF, Word ou Excel, até 20 MB.
+                        <?php } ?>
+                    </div>
                 </div>
 
                 <div class="col-md-6 col-sm-12">
                     <label for="page_status" class="form-label">Status</label>
                     <select name="page_status" class="form-select" id="page_status">
-                        <option value="" selected>Selecione</option>
-                        <option value="1" <?php echo isset($this->data['form']['page_status']) && $this->data['form']['page_status'] == 1 ? 'selected' : ''; ?>>Ativa</option>
-                        <option value="0" <?php echo isset($this->data['form']['page_status']) && $this->data['form']['page_status'] == 0 ? 'selected' : ''; ?>>Inativa</option>
-                    </select>
-
-                </div>
-
-                <div class="col-md-6 col-sm-12">
-                    <label for="public_page" class="form-label">Pública</label>
-                    <select name="public_page" class="form-select" id="public_page">
-                        <option value="" selected>Selecione</option>
-                        <option value="1" <?php echo isset($this->data['form']['public_page']) && $this->data['form']['public_page'] == 1 ? 'selected' : ''; ?>>Sim</option>
-                        <option value="0" <?php echo isset($this->data['form']['public_page']) && $this->data['form']['public_page'] == 0 ? 'selected' : ''; ?>>Não</option>
+                        <option value="1" <?php echo (string) $status === '1' ? 'selected' : ''; ?>>Ativa</option>
+                        <option value="0" <?php echo (string) $status === '0' ? 'selected' : ''; ?>>Inativa</option>
                     </select>
                 </div>
 
-                <div class="col-md-6 col-sm-12">
-                    <label for="adms_packages_page_id" class="form-label">Pacote</label>
-                    <select name="adms_packages_page_id" class="form-select" id="adms_packages_page_id">
-                        <option value="" selected>Selecione</option>
-
-                        <?php
-                        // Verificar se existe pacotes
-                        if ($this->data['listPackagesPages'] ?? false) {
-
-                            // percorrer o array de pacotes
-                            foreach ($this->data['listPackagesPages'] as $listPackagePage) {
-
-                                // Extrari as variáveis do array
-                                extract($listPackagePage);
-
-                                // Verificar se deve manter selecionado a opção
-                                $selected = isset($this->data['form']['adms_packages_page_id']) && $this->data['form']['adms_packages_page_id'] == $id ? 'selected' : '';
-
-                                echo "<option value='$id' $selected >$name</option>";
-                            }
-                        }
-
-                        ?>
+                <div class="col-12">
+                    <label for="classificacao" class="form-label">Classificação</label>
+                    <select name="classificacao" class="form-select" id="classificacao">
+                        <option value="nao_controlado" <?php echo $classificacao !== 'controlado' ? 'selected' : ''; ?>>Não controlado</option>
+                        <option value="controlado" <?php echo $classificacao === 'controlado' ? 'selected' : ''; ?>>Controlado</option>
                     </select>
-                </div>
-
-                <div class="col-md-6 col-sm-12">
-                    <label for="adms_groups_page_id" class="form-label">Grupo</label>
-                    <select name="adms_groups_page_id" class="form-select" id="adms_groups_page_id">
-                        <option value="" selected>Selecione</option>
-
-                        <?php
-                        // Verificar se existe grupos
-                        if ($this->data['listgroupsPages'] ?? false) {
-
-                            // percorrer o array de pacotes
-                            foreach ($this->data['listgroupsPages'] as $listGroupPage) {
-
-                                // Extrari as variáveis do array
-                                extract($listGroupPage);
-
-                                // Verificar se deve manter selecionado a opção
-                                $selected = isset($this->data['form']['adms_groups_page_id']) && $this->data['form']['adms_groups_page_id'] == $id ? 'selected' : '';
-
-                                echo "<option value='$id' $selected >$name</option>";
-                            }
-                        }
-
-                        ?>
-                    </select>
+                    <div class="form-text">Não controlado permanece no navegador. Controlado só abre no programa instalado. Sem o programa, o conteúdo controlado não abre no navegador.</div>
                 </div>
 
                 <div class="col-12">
                     <button type="submit" class="btn btn-warning btn-sm">Salvar</button>
                 </div>
-
             </form>
-
         </div>
     </div>
-
 </div>

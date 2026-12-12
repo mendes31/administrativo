@@ -1,8 +1,10 @@
 using System.Printing;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Markup;
 using System.Windows.Media;
 
 namespace Tiaraju.Visualizador;
@@ -106,11 +108,45 @@ public partial class MainWindow : Window
             {
                 PrintQueue = fila,
             };
-            if (dialogo.PrintTicket != null)
+            var paginas = Math.Max(1, _sessao?.Paginas ?? 1);
+            Status.Text = $"Preparando página 1 de {paginas}";
+            var primeira = resposta.Registro > 0
+                ? await _cliente.PaginaImpressaoAsync(1, resposta.Registro)
+                : await _cliente.PaginaAsync(1);
+            var paisagem = primeira.Width > primeira.Height && primeira.Height > 0;
+            OrientarImpressao(dialogo, paisagem);
+            var (largura, altura) = AreaDaFolha(dialogo, paisagem);
+            var documento = new FixedDocument();
+            for (var i = 1; i <= paginas; i++)
             {
-                dialogo.PrintTicket.CopyCount = 1;
+                Status.Text = $"Preparando página {i} de {paginas}";
+                var origem = i == 1
+                    ? primeira
+                    : resposta.Registro > 0
+                        ? await _cliente.PaginaImpressaoAsync(i, resposta.Registro)
+                        : await _cliente.PaginaAsync(i);
+                if (i == _numero)
+                {
+                    Pagina.Source = origem;
+                }
+                var folha = new FixedPage
+                {
+                    Width = largura,
+                    Height = altura,
+                    Background = Brushes.White,
+                };
+                folha.Children.Add(new Image
+                {
+                    Source = origem,
+                    Width = largura,
+                    Height = altura,
+                    Stretch = Stretch.Uniform,
+                });
+                var conteudo = new PageContent();
+                ((IAddChild)conteudo).AddChild(folha);
+                documento.Pages.Add(conteudo);
             }
-            dialogo.PrintVisual(Pagina, resposta.Marca == "" ? "Tiaraju" : resposta.Marca);
+            dialogo.PrintDocument(documento.DocumentPaginator, resposta.Marca == "" ? "Tiaraju" : resposta.Marca);
             Status.Text = resposta.NumeroCopia == null
                 ? resposta.Marca
                 : $"{resposta.Marca} · via {resposta.NumeroCopia}";
@@ -119,6 +155,55 @@ public partial class MainWindow : Window
         {
             Status.Text = ex.Message;
         }
+    }
+
+    private static void OrientarImpressao(PrintDialog dialogo, bool paisagem)
+    {
+        var fila = dialogo.PrintQueue;
+        var ticket = (dialogo.PrintTicket ?? fila.DefaultPrintTicket)?.Clone();
+        if (ticket == null)
+        {
+            return;
+        }
+
+        ticket.PageOrientation = paisagem ? PageOrientation.Landscape : PageOrientation.Portrait;
+        ticket.CopyCount = 1;
+        var capacidades = fila.GetPrintCapabilities(fila.DefaultPrintTicket);
+        var temA4 = capacidades.PageMediaSizeCapability?.Any(tamanho => tamanho.PageMediaSizeName == PageMediaSizeName.ISOA4) == true;
+        if (temA4)
+        {
+            ticket.PageMediaSize = new PageMediaSize(PageMediaSizeName.ISOA4);
+        }
+
+        var validado = fila.MergeAndValidatePrintTicket(fila.DefaultPrintTicket, ticket);
+        var aplicado = validado.ValidatedPrintTicket ?? ticket;
+        dialogo.PrintTicket = aplicado;
+        fila.UserPrintTicket = aplicado;
+        fila.CurrentJobSettings.CurrentPrintTicket = aplicado;
+    }
+
+    private static (double Largura, double Altura) AreaDaFolha(PrintDialog dialogo, bool paisagem)
+    {
+        var area = dialogo.PrintQueue.GetPrintCapabilities(dialogo.PrintTicket).PageImageableArea;
+        var largura = area?.ExtentWidth ?? dialogo.PrintableAreaWidth;
+        var altura = area?.ExtentHeight ?? dialogo.PrintableAreaHeight;
+        if (largura <= 1 || altura <= 1)
+        {
+            largura = 793;
+            altura = 1122;
+        }
+
+        if (paisagem && largura < altura)
+        {
+            (largura, altura) = (altura, largura);
+        }
+
+        if (!paisagem && largura > altura)
+        {
+            (largura, altura) = (altura, largura);
+        }
+
+        return (largura, altura);
     }
 
     private void AoTecla(object sender, KeyEventArgs e)

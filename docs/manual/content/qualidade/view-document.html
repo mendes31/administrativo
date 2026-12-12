@@ -11,7 +11,12 @@
 <ol>
     <li>Na listagem, clique em <strong>Visualizar</strong> no registro desejado.</li>
     <li>Revise ID, datas de cadastro/edição e observações.</li>
-    <li>Use os botões do cabeçalho para ir à listagem, editar ou consultar log de alterações.</li>
+    <li>Confira a <strong>Classificação</strong>. Não controlado permanece nesta tela. Controlado mostra o botão <strong>Abrir no visualizador</strong>.</li>
+    <li><strong>Abrir no visualizador</strong> gera um código de um minuto e chama só o programa Windows. Se houver arquivo, o programa mostra as páginas desse arquivo. A tela do documento permanece no navegador.</li>
+    <li>A impressão segue a orientação da página. Página mais alta do que larga sai em retrato, em A4 quando a impressora oferece esse tamanho.</li>
+    <li>Cada página mostra <strong>Página X de Y</strong>. A cópia controlada numera só aquele documento: o próximo documento recomeça em 1. O registro interno é o identificador da impressão, não a via.</li>
+    <li>A cópia não controlada leva a marca <strong>Cópia não controlada</strong> atrás do texto. A cópia controlada não leva essa marca; quem imprimiu, a via e o horário ficam no rodapé.</li>
+    <li>Se o computador não tiver o programa, nada abre no navegador. Os dados do cadastro continuam nesta tela.</li>
 </ol>
 
 <h2>Campos e parâmetros</h2>
@@ -24,6 +29,10 @@
     <dd>Permissão <em>ViewDocument</em> ausente no seu nível de acesso. Solicite inclusão no pacote correto.</dd>
     <dt>Erro 004 ao executar ação</dt>
     <dd>Você tem a listagem, mas não a permissão da ação (criar, editar, excluir). Inclua a página filha no pacote.</dd>
+    <dt>A folha saiu deitada</dt>
+    <dd>Feche o visualizador e abra de novo pelo documento. Página em retrato imprime em retrato. A orientação que ficou salva na impressora não vira a folha.</dd>
+    <dt>O visualizador não abre</dt>
+    <dd>O documento precisa estar classificado como Controlado. Se estiver, o programa Windows ainda não está instalado neste computador, ou o código de um minuto já venceu. O navegador não substitui o programa. Volte ao documento e clique de novo depois da instalação.</dd>
     <dt>Pressione F1 nesta tela para reabrir esta ajuda contextual</dt>
     <dd>Consulte o fluxo abaixo e a visão geral do módulo quando precisar de contexto; consulte a visão geral do módulo para o fluxo completo.</dd>
 </dl>

@@ -86,7 +86,7 @@ O script aponta `HKCU\Software\Classes\tiaraju` para:
 
 `bin\Release\net8.0-windows\publish\Tiaraju.Visualizador.exe`
 
-O registro vale só para o usuário do Windows que rodou o script. A TI repete nos PCs da área regulada. Celular e navegador sem o programa continuam na consulta web, com marca d'água de cópia não controlada.
+O registro vale só para o usuário do Windows que rodou o script. O mesmo script libera o Chrome e o Edge para abrir `tiaraju://` a partir do endereço do Tiaraju sem a pergunta "quer abrir esse aplicativo". Feche o navegador por completo depois do script. A TI repete nos PCs da área regulada. Celular e navegador sem o programa continuam na consulta web, com marca d'água de cópia não controlada.
 
 Teste do atalho, no Executar do Windows:
 
@@ -102,13 +102,13 @@ Em `appsettings.json`, `UrlBase` é a raiz do sistema, sem barra no final. O arq
 
 ```json
 {
-  "UrlBase": "http://192.168.3.77/administrativo"
+  "UrlBase": "http://localhost/administrativo"
 }
 ```
 
 ## Contrato que o PHP precisa cumprir
 
-As três rotas ainda não existem no Tiaraju. O cliente já chama estes caminhos.
+As rotas abaixo já existem no Tiaraju. O cliente chama estes caminhos.
 
 ### Abrir sessão
 
@@ -162,11 +162,12 @@ Resposta:
   "permitido": true,
   "mensagem": "",
   "numero_copia": null,
+  "registro": 12,
   "marca": "CÓPIA NÃO CONTROLADA — Maria Souza — 11/12/2026 16:12"
 }
 ```
 
-Cópia controlada, quando a permissão existir, devolve `numero_copia` com o número emitido e a marca correspondente. O PHP grava quem pediu, o documento, a versão, o tipo, a data, o IP e o número da via antes de responder `permitido: true`. Sem permissão, `permitido: false` e a mensagem na barra de status. O programa não numera via sozinho e não imprime se `permitido` for falso.
+O programa então pede `GET {UrlBase}/visualizador/folha/{registro}` e imprime essa imagem. O rodapé traz classificação, número da cópia, registro da impressão, quem imprimiu, data e hora, IP, computador e versão do sistema. Cópia não controlada deixa o número da cópia como não emitido. Cópia controlada, quando a permissão existir, devolve `numero_copia` com o número emitido e a marca correspondente. O PHP grava quem pediu, o documento, a versão, o tipo, a data, o IP e o número da via antes de responder `permitido: true`. Sem permissão, `permitido: false` e a mensagem na barra de status. O programa não numera via sozinho e não imprime se `permitido` for falso.
 
 ## Regras para quem for completar
 

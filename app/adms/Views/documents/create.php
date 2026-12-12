@@ -53,7 +53,7 @@ use App\adms\Helpers\CSRFHelper;
             <?php endif; ?>
 
             <!-- Formulário para cadastrar um novo documento -->
-            <form action="" method="POST" class="row g-3">
+            <form action="" method="POST" class="row g-3" enctype="multipart/form-data">
 
                 <input type="hidden" name="csrf_token" value="<?php echo CSRFHelper::generateCSRFToken('form_create_document'); ?>">
 
@@ -67,9 +67,35 @@ use App\adms\Helpers\CSRFHelper;
                     <input type="text" name="name" class="form-control" id="name" placeholder="Nome do documento" value="<?php echo $this->data['form']['name'] ?? ''; ?>">
                 </div>
 
+                <div class="col-md-4 col-sm-12">
+                    <label for="version" class="form-label">Revisão</label>
+                    <input type="text" name="version" class="form-control" id="version" placeholder="Ex.: 1" value="<?php echo $this->data['form']['version'] ?? ''; ?>">
+                </div>
+
+                <div class="col-md-4 col-sm-12">
+                    <label for="data_revisao" class="form-label">Data da revisão</label>
+                    <input type="date" name="data_revisao" class="form-control" id="data_revisao" value="<?php echo htmlspecialchars((string) ($this->data['form']['data_revisao'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
+                </div>
+
+                <div class="col-md-4 col-sm-12">
+                    <label for="data_aprovacao" class="form-label">Data da aprovação</label>
+                    <input type="date" name="data_aprovacao" class="form-control" id="data_aprovacao" value="<?php echo htmlspecialchars((string) ($this->data['form']['data_aprovacao'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>">
+                </div>
+
                 <div class="col-12">
-                    <label for="version" class="form-label">Versão</label>
-                    <input type="text" name="version" class="form-control" id="version" placeholder="Versão do documento" value="<?php echo $this->data['form']['version'] ?? ''; ?>">
+                    <label for="arquivo" class="form-label">Arquivo</label>
+                    <input type="file" name="arquivo" class="form-control" id="arquivo" accept=".pdf,.doc,.docx,.xls,.xlsx">
+                    <div class="form-text">PDF, Word ou Excel, até 20 MB. É o documento em si. Código e nome identificam o registro; o arquivo fica no servidor.</div>
+                </div>
+
+                <div class="col-md-6 col-sm-12">
+                    <label for="classificacao" class="form-label">Classificação</label>
+                    <select name="classificacao" class="form-select" id="classificacao">
+                        <?php $classificacao = $this->data['form']['classificacao'] ?? 'nao_controlado'; ?>
+                        <option value="nao_controlado" <?php echo $classificacao === 'nao_controlado' ? 'selected' : ''; ?>>Não controlado</option>
+                        <option value="controlado" <?php echo $classificacao === 'controlado' ? 'selected' : ''; ?>>Controlado</option>
+                    </select>
+                    <div class="form-text">Não controlado permanece nesta tela, no navegador. Controlado só abre no programa instalado. Sem o programa, o conteúdo não abre no navegador.</div>
                 </div>
 
                 <div class="col-md-6 col-sm-12">
