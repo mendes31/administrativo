@@ -4,13 +4,14 @@ namespace App\adms\Controllers\trainings;
 
 use App\adms\Controllers\Services\NotificacaoTreinamentosService;
 use App\adms\Controllers\Services\PageLayoutService;
+use App\adms\Helpers\AppEnvironmentHelper;
 use App\adms\Views\Services\LoadViewService;
 
 class TestNotification
 {
     public function index(): void
     {
-        // die('DEBUG: Entrou no index da TestNotification!');
+        AppEnvironmentHelper::recusarFerramentaDeTeste();
         $data = [
             'title_head' => 'Teste de Notificações de Treinamentos',
             'menu' => 'gestao_treinamentos',
@@ -28,6 +29,7 @@ class TestNotification
 
     public function sendNotification(): void
     {
+        AppEnvironmentHelper::recusarFerramentaDeTeste();
         // Debug: verificar se o formulário está sendo enviado
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // die('DEBUG: Formulário POST recebido!');

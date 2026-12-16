@@ -1,0 +1,36 @@
+<Window x:Class="Tiaraju.Visualizador.CopiaControladaWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Solicitar cópia controlada" Width="480" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Background="White">
+    <StackPanel Margin="16">
+        <TextBlock Text="Documento" FontWeight="SemiBold"/>
+        <TextBlock x:Name="Documento" Margin="0,4,0,12" TextWrapping="Wrap"/>
+        <TextBlock Text="Revisão vigente"/>
+        <TextBlock x:Name="Revisao" Margin="0,4,0,12" Foreground="#2E9263" FontWeight="SemiBold"/>
+        <TextBlock Text="Setor de destino"/>
+        <ComboBox x:Name="Setor" DisplayMemberPath="Nome" Margin="0,4,0,12"/>
+        <TextBlock Text="Impressora"/>
+        <TextBlock x:Name="Impressora" Margin="0,4,0,12"/>
+        <TextBlock Text="Quantidade de cópias"/>
+        <StackPanel Orientation="Horizontal" Margin="0,8,0,12">
+            <RadioButton x:Name="Qtd1" Content="1" GroupName="qtd" Margin="0,0,16,0" IsChecked="True"/>
+            <RadioButton x:Name="Qtd2" Content="2" GroupName="qtd" Margin="0,0,16,0"/>
+            <RadioButton x:Name="Qtd3" Content="3" GroupName="qtd" Margin="0,0,16,0"/>
+            <RadioButton x:Name="Qtd4" Content="4" GroupName="qtd" Margin="0,0,16,0"/>
+            <RadioButton x:Name="Qtd5" Content="5" GroupName="qtd"/>
+        </StackPanel>
+        <TextBlock Text="Justificativa"/>
+        <TextBox x:Name="Justificativa" Margin="0,4,0,12" MinHeight="56" TextWrapping="Wrap" AcceptsReturn="True" MaxLength="500"/>
+        <TextBlock Text="Senha de quem está logado"/>
+        <PasswordBox x:Name="Senha" Margin="0,4,0,8"/>
+        <TextBlock TextWrapping="Wrap" Foreground="#2E9263" Text="Impressão direta na impressora deste computador."/>
+        <TextBlock TextWrapping="Wrap" Margin="0,2,0,0" Text="Este fluxo não gera PDF."/>
+        <TextBlock x:Name="Aviso" Foreground="#F26222" TextWrapping="Wrap" Margin="0,8,0,0"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="Cancelar" IsCancel="True" Margin="0,0,8,0" Padding="12,6"/>
+            <Button Content="Emitir via" IsDefault="True" Click="Confirmar" Padding="12,6" Background="#F26222" Foreground="White" BorderThickness="0"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

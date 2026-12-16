@@ -35,6 +35,7 @@ $filter_cod_doc = htmlspecialchars($_GET['cod_doc'] ?? '');
 
             <span class="ms-auto">
                 <?php
+                echo "<a href='{$_ENV['URL_ADM']}painel-copias' class='btn btn-sm me-1 text-white' style='background:#2E9263;border-color:#2E9263'><i class='fa-solid fa-clipboard-list'></i> Cópias</a> ";
                 if (in_array('CreateDocument', $this->data['buttonPermission'])) {
                     echo "<a href='{$_ENV['URL_ADM']}create-document' class='btn btn-success btn-sm'><i class='fa-regular fa-square-plus'></i> Cadastrar</a> ";
                 }
@@ -103,7 +104,7 @@ $filter_cod_doc = htmlspecialchars($_GET['cod_doc'] ?? '');
                                 <th scope="col">Data da aprovação</th>
                                 <th scope="col">Tamanho</th>
                                 <th scope="col">Classificação</th>
-                                <th scope="col" class="d-none d-md-table-cell">Status</th>
+                                <th scope="col" class="d-none d-md-table-cell">Situação</th>
                                 <th scope="col" class="text-center">Ações</th>
                             </tr>
                         </thead>
@@ -125,7 +126,7 @@ $filter_cod_doc = htmlspecialchars($_GET['cod_doc'] ?? '');
                                     <td><?php echo \App\adms\Models\Services\DocumentoArquivoService::tamanhoLegivel($arquivo_tamanho ?? 0); ?></td>
                                     <td><?php echo ($classificacao ?? '') === 'controlado' ? "<span class='badge text-bg-warning'>Controlado</span>" : "<span class='badge text-bg-secondary'>Não controlado</span>"; ?></td>
                                     <td class="d-none d-md-table-cell">
-                                        <?php echo $active ? "<span class='badge text-bg-success'>Ativa</span>" : "<span class='badge text-bg-danger'>Inativa</span>"; ?>
+                                        <?php echo htmlspecialchars(\App\adms\Models\Repository\DocumentsRepository::rotuloSituacao($document), ENT_QUOTES, 'UTF-8'); ?>
                                     </td>
                                     <td class="text-center">
                                         <?php
@@ -135,10 +136,10 @@ $filter_cod_doc = htmlspecialchars($_GET['cod_doc'] ?? '');
                                         if (in_array('ViewDocument', $this->data['buttonPermission'])) {
                                             echo "<a href='{$_ENV['URL_ADM']}view-document/$id' class='btn btn-primary btn-sm me-1 mb-1'><i class='fa-regular fa-eye'></i> Visualizar</a>";
                                         }
-                                        if (in_array('UpdateDocument', $this->data['buttonPermission'])) {
+                                        if (in_array('UpdateDocument', $this->data['buttonPermission']) && \App\adms\Models\Repository\DocumentsRepository::editavel($document)) {
                                             echo "<a href='{$_ENV['URL_ADM']}update-document/$id' class='btn btn-warning btn-sm me-1 mb-1'><i class='fa-solid fa-pen-to-square'></i> Editar</a>";
                                         }
-                                        if (in_array('DeleteDocument', $this->data['buttonPermission'])) {
+                                        if (in_array('DeleteDocument', $this->data['buttonPermission']) && \App\adms\Models\Repository\DocumentsRepository::podeApagar($document)) {
                                         ?>
                                             <form id="formDelete<?php echo $id; ?>" action="<?php echo $_ENV['URL_ADM']; ?>delete-document" method="POST" class="d-inline">
                                                 <input type="hidden" name="csrf_token" value="<?php echo $csrf_token; ?>">
@@ -165,7 +166,7 @@ $filter_cod_doc = htmlspecialchars($_GET['cod_doc'] ?? '');
                                         <div class="mb-1"><b>Código:</b> <?= $cod_doc ?></div>
                                         <div class="mb-1"><b>Versão:</b> <?= $version ?></div>
                                         <div class="mb-1"><b>Classificação:</b> <?= ($classificacao ?? '') === 'controlado' ? 'Controlado' : 'Não controlado' ?></div>
-                                        <div class="mb-1"><b>Status:</b> <?= $active ? "<span class='badge text-bg-success'>Ativa</span>" : "<span class='badge text-bg-danger'>Inativa</span>" ?></div>
+                                        <div class="mb-1"><b>Situação:</b> <?= htmlspecialchars(\App\adms\Models\Repository\DocumentsRepository::rotuloSituacao($document), ENT_QUOTES, 'UTF-8') ?></div>
                                     </div>
                                 </div>
                                 <div class="mt-2">
@@ -176,10 +177,10 @@ $filter_cod_doc = htmlspecialchars($_GET['cod_doc'] ?? '');
                                     if (in_array('ViewDocument', $this->data['buttonPermission'])) {
                                         echo "<a href='{$_ENV['URL_ADM']}view-document/$id' class='btn btn-primary btn-sm me-1 mb-1'><i class='fa-regular fa-eye'></i> Visualizar</a>";
                                     }
-                                    if (in_array('UpdateDocument', $this->data['buttonPermission'])) {
+                                    if (in_array('UpdateDocument', $this->data['buttonPermission']) && \App\adms\Models\Repository\DocumentsRepository::editavel($document)) {
                                         echo "<a href='{$_ENV['URL_ADM']}update-document/$id' class='btn btn-warning btn-sm me-1 mb-1'><i class='fa-solid fa-pen-to-square'></i> Editar</a>";
                                     }
-                                    if (in_array('DeleteDocument', $this->data['buttonPermission'])) {
+                                    if (in_array('DeleteDocument', $this->data['buttonPermission']) && \App\adms\Models\Repository\DocumentsRepository::podeApagar($document)) {
                                     ?>
                                         <form id="formDeleteMobile<?= $id; ?>" action="<?= $_ENV['URL_ADM']; ?>delete-document" method="POST" class="d-inline">
                                             <input type="hidden" name="csrf_token" value="<?= $csrf_token; ?>">

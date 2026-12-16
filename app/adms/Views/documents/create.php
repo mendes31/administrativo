@@ -95,7 +95,17 @@ use App\adms\Helpers\CSRFHelper;
                         <option value="nao_controlado" <?php echo $classificacao === 'nao_controlado' ? 'selected' : ''; ?>>Não controlado</option>
                         <option value="controlado" <?php echo $classificacao === 'controlado' ? 'selected' : ''; ?>>Controlado</option>
                     </select>
-                    <div class="form-text">Não controlado permanece nesta tela, no navegador. Controlado só abre no programa instalado. Sem o programa, o conteúdo não abre no navegador.</div>
+                    <div class="form-text">Não controlado permanece nesta tela. Controlado nasce em rascunho. A consulta e a via numerada abrem só depois que a revisão estiver vigente.</div>
+                </div>
+
+                <div class="col-md-6 col-sm-12">
+                    <label for="uso" class="form-label">Uso da via controlada</label>
+                    <select name="uso" class="form-select" id="uso">
+                        <?php $uso = ($this->data['form']['uso'] ?? '') === 'formulario' ? 'formulario' : 'posto'; ?>
+                        <option value="posto" <?php echo $uso === 'posto' ? 'selected' : ''; ?>>Posto — recolher quando a revisão mudar</option>
+                        <option value="formulario" <?php echo $uso === 'formulario' ? 'selected' : ''; ?>>Formulário — impresso e preenchido à mão</option>
+                    </select>
+                    <div class="form-text">Vale para documento controlado. Posto fica no setor e entra na lista de recolhimento. Formulário não volta depois de preenchido.</div>
                 </div>
 
                 <div class="col-md-6 col-sm-12">

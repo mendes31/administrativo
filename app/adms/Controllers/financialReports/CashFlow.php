@@ -81,10 +81,6 @@ class CashFlow
 
     public function exportarPdfCashFlow(): void
     {
-        ini_set('display_errors', 1);
-        ini_set('display_startup_errors', 1);
-        error_reporting(E_ALL);
-
         echo "Iniciando método exportarPdfCashFlow...<br>";
         flush();
         sleep(1);
@@ -95,7 +91,7 @@ class CashFlow
             $mpdf->Output('teste.pdf', 'I');
             exit;
         } catch (\Throwable $e) {
-            echo '<pre>Erro ao gerar PDF: ' . $e->getMessage() . "\n" . $e->getTraceAsString() . '</pre>';
+            echo 'Erro ao gerar PDF.';
             exit;
         }
     }

@@ -5,7 +5,7 @@
 
 <p class="help-note"><strong>Visão geral do módulo:</strong> consulte também o tópico <em>Notificações de treinamento</em> (<code>rh-trein-notificacoes</code>) para o fluxo completo da área.</p>
 
-<p><strong>Quem acessa:</strong> usuários com permissão <em>TestNotification</em>.</p>
+<p><strong>Quem acessa:</strong> usuários com permissão <em>TestNotification</em>, só na base local ou de homologação. Em produção a tela responde indisponível e o item some do menu.</p>
 
 <h2>Fluxo principal (passo a passo)</h2>
 <ol>
@@ -22,7 +22,7 @@
 <h2>Problemas comuns</h2>
 <dl>
     <dt>Não vejo o menu desta tela</dt>
-    <dd>Permissão <em>TestNotification</em> ausente no seu nível de acesso. Solicite inclusão no pacote correto.</dd>
+    <dd>Em produção o item não aparece. Na base local, a permissão <em>TestNotification</em> precisa estar no nível de acesso.</dd>
     <dt>Erro 004 ao executar ação</dt>
     <dd>Você tem a listagem, mas não a permissão da ação (criar, editar, excluir). Inclua a página filha no pacote.</dd>
     <dt>Pressione F1 nesta tela para reabrir esta ajuda contextual</dt>

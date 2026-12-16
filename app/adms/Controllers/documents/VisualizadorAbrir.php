@@ -30,6 +30,11 @@ class VisualizadorAbrir
             header('Location: ' . $_ENV['URL_ADM'] . 'view-document/' . $documentoId);
             return;
         }
+        if (!DocumentsRepository::podeAbrirControlado($documento)) {
+            $_SESSION['error'] = 'Só a revisão vigente abre no visualizador.';
+            header('Location: ' . $_ENV['URL_ADM'] . 'view-document/' . $documentoId);
+            return;
+        }
 
         $nome = trim((string) ($_SESSION['user_name'] ?? ''));
         $codigo = (new VisualizadorRepository())->criarCodigo([

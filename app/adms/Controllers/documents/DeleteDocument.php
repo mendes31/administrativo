@@ -51,6 +51,12 @@ class DeleteDocument
         $this->data['document'] = $deleteDocument->getDocument((int) $this->data['form']['id']);
 
         // Verificar se o documento foi encontrado
+        if (is_array($this->data['document']) && !DocumentsRepository::podeApagar($this->data['document'])) {
+            $_SESSION['error'] = 'Revisão que já saiu do rascunho não se apaga. Use Tornar obsoleto na visualização.';
+            header('Location: ' . $_ENV['URL_ADM'] . 'view-document/' . (int) $this->data['form']['id']);
+            return;
+        }
+
         if (!$this->data['document']) {
 
             // Registrar um log de erro

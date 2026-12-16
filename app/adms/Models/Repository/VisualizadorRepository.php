@@ -142,6 +142,61 @@ class VisualizadorRepository extends DbConnection
         }
     }
 
+    public function registrarConsulta(int $usuarioId, string $usuarioNome, int $documentoId): int
+    {
+        $conexao = $this->getConnection();
+        $conexao->beginTransaction();
+        try {
+            $agora = date('Y-m-d H:i:s');
+            $insere = $conexao->prepare(
+                'INSERT INTO adms_visualizador_sessoes
+                (token_hash, usuario_id, usuario_nome, tabela, objeto_id, pode_imprimir, pode_copia_controlada, expira_em, created_at)
+                VALUES (:hash, :usuario_id, :usuario_nome, :tabela, :objeto_id, 0, 0, :expira_em, :created_at)'
+            );
+            $insere->bindValue(':hash', hash('sha256', bin2hex(random_bytes(24))));
+            $insere->bindValue(':usuario_id', $usuarioId, PDO::PARAM_INT);
+            $insere->bindValue(':usuario_nome', $usuarioNome);
+            $insere->bindValue(':tabela', 'adms_documents');
+            $insere->bindValue(':objeto_id', $documentoId, PDO::PARAM_INT);
+            $insere->bindValue(':expira_em', $agora);
+            $insere->bindValue(':created_at', $agora);
+            $insere->execute();
+            $sessaoId = (int) $conexao->lastInsertId();
+            $registro = $this->registrarEventoNaConexao($conexao, $sessaoId, [
+                'usuario_id' => $usuarioId,
+                'tabela' => 'adms_documents',
+                'objeto_id' => $documentoId,
+            ], 'consulta', null);
+            $conexao->commit();
+
+            return $registro;
+        } catch (\Throwable $e) {
+            if ($conexao->inTransaction()) {
+                $conexao->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    public function consultaDoUsuario(int $usuarioId, int $documentoId, int $registro): ?array
+    {
+        $stmt = $this->getConnection()->prepare(
+            'SELECT * FROM adms_visualizador_eventos
+             WHERE id = :id AND usuario_id = :usuario AND tabela = :tabela
+               AND objeto_id = :objeto AND evento = :evento
+             LIMIT 1'
+        );
+        $stmt->bindValue(':id', $registro, PDO::PARAM_INT);
+        $stmt->bindValue(':usuario', $usuarioId, PDO::PARAM_INT);
+        $stmt->bindValue(':tabela', 'adms_documents');
+        $stmt->bindValue(':objeto', $documentoId, PDO::PARAM_INT);
+        $stmt->bindValue(':evento', 'consulta');
+        $stmt->execute();
+        $linha = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return is_array($linha) ? $linha : null;
+    }
+
     public function eventoDaSessao(int $sessaoId, int $registro): ?array
     {
         $stmt = $this->getConnection()->prepare(

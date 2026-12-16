@@ -11,17 +11,25 @@
 <ol>
     <li>Na listagem, clique em <strong>Visualizar</strong> no registro desejado.</li>
     <li>Revise ID, datas de cadastro/edição e observações.</li>
-    <li>Confira a <strong>Classificação</strong>. Não controlado permanece nesta tela. Controlado mostra o botão <strong>Abrir no visualizador</strong>.</li>
-    <li><strong>Abrir no visualizador</strong> gera um código de um minuto e chama só o programa Windows. Se houver arquivo, o programa mostra as páginas desse arquivo. A tela do documento permanece no navegador.</li>
+    <li>Confira a <strong>Situação</strong>. Documento controlado passa por rascunho, revisão, aprovação, vigente e obsoleto. Cada passagem pede a senha de quem está logado e grava o significado (elaborado, revisado, aprovado, verificado ou tornado obsoleto). A senha não é gravada.</li>
+    <li><strong>Editar</strong> continua na revisão vigente que ainda não foi aprovada nesta tela. Depois de <strong>Aprovar</strong>, a edição fecha. <strong>Nova revisão</strong> abre um rascunho com o mesmo código e os mesmos cargos. A vigente continua valendo até a nova ser aprovada. Aprovar exige arquivo e um número de revisão diferente da vigente. Obsoleto não se edita.</li>
+    <li>Quando a revisão fica vigente, cada colaborador ativo do cargo obrigatório entra em <strong>Leitura dos cargos</strong> como pendente. <strong>Confirmar minha leitura</strong> pede a senha e grava a assinatura como Ciente, com o hash do arquivo. A senha não é gravada. Outra pessoa não confirma no seu lugar.</li>
+    <li>Confira a <strong>Classificação</strong>. Não controlado permanece nesta tela. Controlado vigente mostra <strong>Ver no navegador</strong> e <strong>Abrir no visualizador</strong>.</li>
+    <li><strong>Ver no navegador</strong> abre a consulta no celular, no Mac ou no Windows. Cada página leva a marca <strong>Cópia não controlada</strong>, quem consultou e <strong>Página X de Y</strong>. Não há número de via. Essa leitura não vale para uso.</li>
+    <li><strong>Abrir no visualizador</strong> gera um código de um minuto e chama o programa Windows. <strong>Cópia controlada</strong> pede setor, motivo da emissão e a senha de quem está logado. A senha não é gravada. A via numerada sai no papel com o setor no rodapé.</li>
     <li>A impressão segue a orientação da página. Página mais alta do que larga sai em retrato, em A4 quando a impressora oferece esse tamanho.</li>
     <li>Cada página mostra <strong>Página X de Y</strong>. A cópia controlada numera só aquele documento: o próximo documento recomeça em 1. O registro interno é o identificador da impressão, não a via.</li>
     <li>A cópia não controlada leva a marca <strong>Cópia não controlada</strong> atrás do texto. A cópia controlada não leva essa marca; quem imprimiu, a via e o horário ficam no rodapé.</li>
-    <li>Se o computador não tiver o programa, nada abre no navegador. Os dados do cadastro continuam nesta tela.</li>
+    <li>Sem o programa, a consulta no navegador continua disponível. A via numerada não sai no celular nem no Mac.</li>
 </ol>
 
 <h2>Campos e parâmetros</h2>
 <p class="text-muted small">O que cada campo afeta no sistema.</p>
-<div class="help-field"><strong>Dados exibidos</strong> Espelham o estado atual do registro no banco; use Editar para modificar.</div>
+<div class="help-field"><strong>Situação</strong> Rascunho, revisão, aprovação, vigente ou obsoleto. A mudança pede a senha e mostra o significado da assinatura antes de confirmar. A senha não é gravada.</div>
+<div class="help-field"><strong>SHA-256 do arquivo</strong> Identificador do arquivo guardado. Na aprovação, esse hash entra na assinatura.</div>
+<div class="help-field"><strong>Nova revisão</strong> Quem tem permissão <em>CreateDocument</em>. A revisão vigente não muda até a nova ser aprovada. Os cargos obrigatórios são copiados.</div>
+<div class="help-field"><strong>Leitura dos cargos</strong> Colaborador ativo do cargo marcado em <em>Cargos/Treinamentos</em>. A confirmação é a senha de quem lê. Quem acessa: a própria pessoa, na visualização do documento (<em>ViewDocument</em>).</div>
+<div class="help-field"><strong>Dados exibidos</strong> Espelham o estado atual do registro. Vigente e obsoleto não abrem a edição.</div>
 
 <h2>Problemas comuns</h2>
 <dl>
@@ -32,7 +40,11 @@
     <dt>A folha saiu deitada</dt>
     <dd>Feche o visualizador e abra de novo pelo documento. Página em retrato imprime em retrato. A orientação que ficou salva na impressora não vira a folha.</dd>
     <dt>O visualizador não abre</dt>
-    <dd>O documento precisa estar classificado como Controlado. Se estiver, o programa Windows ainda não está instalado neste computador, ou o código de um minuto já venceu. O navegador não substitui o programa. Volte ao documento e clique de novo depois da instalação.</dd>
+    <dd>A consulta continua em <strong>Ver no navegador</strong>. A via controlada só sai no computador da empresa, com o programa instalado. Se o código de um minuto venceu, volte ao documento e clique de novo.</dd>
+    <dt>Não aparece Editar</dt>
+    <dd>Revisão vigente ou obsoleta não se edita. Use <strong>Nova revisão</strong>. O rascunho pede outro número de revisão e o arquivo antes da aprovação.</dd>
+    <dt>Imprimi a consulta pelo celular</dt>
+    <dd>Esse papel não tem número de via. Ele não substitui a via controlada.</dd>
     <dt>Pressione F1 nesta tela para reabrir esta ajuda contextual</dt>
     <dd>Consulte o fluxo abaixo e a visão geral do módulo quando precisar de contexto; consulte a visão geral do módulo para o fluxo completo.</dd>
 </dl>

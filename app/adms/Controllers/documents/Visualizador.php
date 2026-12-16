@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\adms\Controllers\documents;
 
 use App\adms\Controllers\Services\RequestHelper;
+use App\adms\Models\Repository\DocumentoCopiaRepository;
 use App\adms\Models\Repository\DocumentsRepository;
 use App\adms\Models\Repository\VisualizadorRepository;
 use App\adms\Models\Services\DocumentoRenderService;
@@ -46,15 +47,22 @@ class Visualizador
             return;
         }
 
-        $documento = (new DocumentsRepository())->getDocument((int) $sessao['objeto_id']);
-        if (!is_array($documento) || ($documento['classificacao'] ?? '') !== 'controlado') {
-            $this->json(403, ['success' => false, 'message' => 'Este documento não está classificado como controlado.']);
+        $documento = $this->documentoDaSessao($sessao);
+        if (is_string($documento)) {
+            $this->json(403, ['success' => false, 'message' => $documento]);
             return;
         }
         $titulo = is_array($documento)
             ? trim((string) ($documento['cod_doc'] ?? '') . ' ' . (string) ($documento['name_doc'] ?? ''))
             : 'Documento';
         $paginas = max(1, DocumentoRenderService::total($documento));
+        $departamentos = [];
+        foreach ((new DocumentoCopiaRepository())->departamentos() as $departamento) {
+            $departamentos[] = [
+                'id' => (int) $departamento['id'],
+                'nome' => (string) $departamento['name'],
+            ];
+        }
 
         $this->json(200, [
             'token' => $sessao['token'],
@@ -63,6 +71,9 @@ class Visualizador
             'paginas' => $paginas,
             'pode_imprimir' => $sessao['pode_imprimir'],
             'pode_copia_controlada' => $sessao['pode_copia_controlada'],
+            'uso' => DocumentsRepository::normalizarUso($documento['uso'] ?? ''),
+            'revisao' => (string) ($documento['version'] ?? ''),
+            'departamentos' => $departamentos,
         ]);
     }
 
@@ -78,9 +89,9 @@ class Visualizador
             return;
         }
 
-        $documento = (new DocumentsRepository())->getDocument((int) $sessao['objeto_id']);
-        if (!is_array($documento) || ($documento['classificacao'] ?? '') !== 'controlado') {
-            $this->json(404, ['success' => false, 'message' => 'Documento controlado não encontrado.']);
+        $documento = $this->documentoDaSessao($sessao);
+        if (is_string($documento)) {
+            $this->json(403, ['success' => false, 'message' => $documento]);
             return;
         }
 
@@ -103,7 +114,8 @@ class Visualizador
             return;
         }
 
-        $tipo = trim((string) ($this->corpo()['tipo'] ?? ''));
+        $corpo = $this->corpo();
+        $tipo = trim((string) ($corpo['tipo'] ?? ''));
         if ($tipo === 'nao_controlada' && empty($sessao['pode_imprimir'])) {
             $this->json(200, ['permitido' => false, 'mensagem' => 'Sem permissão para imprimir.', 'numero_copia' => null, 'marca' => '']);
             return;
@@ -117,9 +129,25 @@ class Visualizador
             return;
         }
 
-        $gravado = (new VisualizadorRepository())->registrarImpressao($sessao, $tipo);
+        $documento = $this->documentoDaSessao($sessao);
+        if (is_string($documento)) {
+            $this->json(200, ['permitido' => false, 'mensagem' => $documento, 'numero_copia' => null, 'marca' => '']);
+            return;
+        }
+        if ($tipo === 'controlada') {
+            $dados = $this->dadosDaCopiaControlada($sessao, $documento, $corpo);
+            if (is_string($dados)) {
+                $this->json(200, ['permitido' => false, 'mensagem' => $dados, 'numero_copia' => null, 'marca' => '']);
+                return;
+            }
+            $gravado = (new DocumentoCopiaRepository())->emitir($sessao, $documento, $dados);
+        } else {
+            $gravado = (new VisualizadorRepository())->registrarImpressao($sessao, $tipo);
+        }
         $numero = $gravado['numero'];
-        $documento = (new DocumentsRepository())->getDocument((int) $sessao['objeto_id']);
+        if (!is_array($documento)) {
+            $documento = (new DocumentsRepository())->getDocument((int) $sessao['objeto_id']);
+        }
         $codigo = is_array($documento) ? trim((string) ($documento['cod_doc'] ?? '')) : '';
         $nome = (string) $sessao['usuario_nome'];
         $quando = date('d/m/Y H:i:s');
@@ -127,11 +155,13 @@ class Visualizador
             ? 'CÓPIA CONTROLADA Nº ' . $numero . ($codigo !== '' ? ' — ' . $codigo : '') . ' — ' . $nome . ' — ' . $quando
             : 'CÓPIA NÃO CONTROLADA' . ($codigo !== '' ? ' — ' . $codigo : '') . ' — ' . $nome . ' — ' . $quando;
 
+        $registros = $gravado['registros'] ?? [$gravado['registro']];
         $this->json(200, [
             'permitido' => true,
             'mensagem' => '',
             'numero_copia' => $numero === null ? null : (string) $numero,
             'registro' => $gravado['registro'],
+            'registros' => array_values(array_map('intval', $registros)),
             'marca' => $marca,
         ]);
     }
@@ -148,9 +178,9 @@ class Visualizador
             $this->json(404, ['success' => false, 'message' => 'Impressão não encontrada.']);
             return;
         }
-        $documento = (new DocumentsRepository())->getDocument((int) $sessao['objeto_id']);
-        if (!is_array($documento)) {
-            $this->json(404, ['success' => false, 'message' => 'Documento não encontrado.']);
+        $documento = $this->documentoDaSessao($sessao);
+        if (is_string($documento)) {
+            $this->json(403, ['success' => false, 'message' => $documento]);
             return;
         }
 
@@ -175,16 +205,84 @@ class Visualizador
         $codigo = trim((string) ($documento['cod_doc'] ?? ''));
         $rotulo = $codigo !== '' ? $codigo : 'documento ' . (int) $sessao['objeto_id'];
         $numero = $evento['numero_copia'] !== null ? (string) $evento['numero_copia'] : '';
-
-        return [
+        $copia = $controlada ? (new DocumentoCopiaRepository())->porEvento((int) $evento['id']) : null;
+        $linhas = [
             $controlada ? 'CÓPIA CONTROLADA Nº ' . $numero . ' — ' . $rotulo : 'CÓPIA NÃO CONTROLADA — ' . $rotulo,
             $controlada ? 'Cópia deste documento: ' . $numero : 'Cópia deste documento: não numerada',
-            'Registro interno: ' . (int) $evento['id'],
-            'Impresso por: ' . (string) $sessao['usuario_nome'] . ' (usuário ' . (int) $sessao['usuario_id'] . ')',
-            'Data e hora: ' . $quando,
-            'IP: ' . (string) ($evento['ip'] ?? '') . '  Computador: ' . RequestHelper::getClientHostname(),
-            'Versão do sistema: ' . (string) ($_ENV['APP_VERSION'] ?? '1.0'),
         ];
+        if (is_array($copia)) {
+            $linhas[] = 'Uso: ' . DocumentsRepository::rotuloUso($copia['uso'] ?? '');
+            $linhas[] = 'Setor: ' . (string) $copia['department_nome'];
+            $linhas[] = 'Emissão: ' . (DocumentoCopiaRepository::MOTIVOS[$copia['motivo_emissao']] ?? (string) $copia['motivo_emissao']);
+            $justificativa = trim((string) ($copia['justificativa'] ?? ''));
+            if ($justificativa !== '') {
+                $linhas[] = 'Justificativa: ' . mb_substr($justificativa, 0, 90);
+            }
+            $impressora = trim((string) ($copia['impressora'] ?? ''));
+            if ($impressora !== '') {
+                $linhas[] = 'Impressora: ' . $impressora;
+            }
+        }
+        $linhas[] = 'Registro interno: ' . (int) $evento['id'];
+        $linhas[] = 'Impresso por: ' . (string) $sessao['usuario_nome'] . ' (usuário ' . (int) $sessao['usuario_id'] . ')';
+        $linhas[] = 'Data e hora: ' . $quando;
+        $linhas[] = 'IP: ' . (string) ($evento['ip'] ?? '') . '  Computador: ' . (is_array($copia) ? (string) ($copia['computador'] ?? '') : RequestHelper::getClientHostname());
+        $linhas[] = 'Versão do sistema: ' . (string) ($_ENV['APP_VERSION'] ?? '1.0');
+
+        return $linhas;
+    }
+
+    /**
+     * @return array{department_id: int, department_nome: string, motivo: string}|string
+     */
+    private function dadosDaCopiaControlada(array $sessao, array $documento, array $corpo): array|string
+    {
+        $setorId = (int) ($corpo['setor_id'] ?? 0);
+        $justificativa = trim((string) ($corpo['justificativa'] ?? ''));
+        $quantidade = (int) ($corpo['quantidade'] ?? 1);
+        $impressora = trim((string) ($corpo['impressora'] ?? ''));
+        $senha = (string) ($corpo['senha'] ?? '');
+        $repo = new DocumentoCopiaRepository();
+        $setor = $repo->nomeDepartamento($setorId);
+        if ($setor === null) {
+            return 'Informe o setor da via.';
+        }
+        if (mb_strlen($justificativa) < 5) {
+            return 'Informe a justificativa da emissão.';
+        }
+        if ($quantidade < 1 || $quantidade > 5) {
+            return 'A quantidade de cópias fica entre 1 e 5.';
+        }
+        if ($senha === '') {
+            return 'Informe a senha de quem está logado.';
+        }
+        $usuario = $this->getConnectionUsuario((int) $sessao['usuario_id']);
+        if ($usuario === null || !password_verify($senha, (string) ($usuario['password'] ?? ''))) {
+            return 'Senha incorreta.';
+        }
+
+        $uso = DocumentsRepository::normalizarUso($documento['uso'] ?? '');
+
+        return [
+            'department_id' => $setorId,
+            'department_nome' => $setor,
+            'motivo' => $uso === 'formulario' ? 'formulario_operacao' : 'distribuicao',
+            'justificativa' => mb_substr($justificativa, 0, 500),
+            'quantidade' => $quantidade,
+            'impressora' => mb_substr($impressora, 0, 191),
+        ];
+    }
+
+    private function getConnectionUsuario(int $usuarioId): ?array
+    {
+        $stmt = (new DocumentoCopiaRepository())->getConnection()->prepare(
+            'SELECT password FROM adms_users WHERE id = :id LIMIT 1'
+        );
+        $stmt->bindValue(':id', $usuarioId, \PDO::PARAM_INT);
+        $stmt->execute();
+        $linha = $stmt->fetch(\PDO::FETCH_ASSOC);
+
+        return is_array($linha) ? $linha : null;
     }
 
     private function emitirPagina(array $documento, int $numero, string $usuario, array $linhas): void
@@ -257,6 +355,22 @@ class Visualizador
         $json = json_decode((string) file_get_contents('php://input'), true);
 
         return is_array($json) ? $json : [];
+    }
+
+    /** @param array<string, mixed> $sessao
+     * @return array<string, mixed>|string
+     */
+    private function documentoDaSessao(array $sessao): array|string
+    {
+        $documento = (new DocumentsRepository())->getDocument((int) ($sessao['objeto_id'] ?? 0));
+        if (!is_array($documento) || ($documento['classificacao'] ?? '') !== 'controlado') {
+            return 'Este documento não está classificado como controlado.';
+        }
+        if ((string) ($documento['ciclo'] ?? 'vigente') !== 'vigente') {
+            return 'Só a revisão vigente abre no visualizador.';
+        }
+
+        return $documento;
     }
 
     private function json(int $status, array $dados): void

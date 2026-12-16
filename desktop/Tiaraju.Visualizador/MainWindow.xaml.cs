@@ -89,14 +89,26 @@ public partial class MainWindow : Window
 
     private async void ImprimirControlada(object sender, RoutedEventArgs e)
     {
-        await ImprimirAsync("controlada");
+        if (_sessao == null || !_sessao.PodeCopiaControlada)
+        {
+            Status.Text = "Sem permissão para emitir cópia controlada.";
+            return;
+        }
+
+        var pedido = new CopiaControladaWindow(_sessao) { Owner = this };
+        if (pedido.ShowDialog() != true)
+        {
+            return;
+        }
+
+        await ImprimirAsync("controlada", pedido.SetorId, "", pedido.SenhaInformada, pedido.Quantidade, pedido.JustificativaTexto, pedido.ImpressoraNome);
     }
 
-    private async Task ImprimirAsync(string tipo)
+    private async Task ImprimirAsync(string tipo, int setorId = 0, string motivo = "", string senha = "", int quantidade = 1, string justificativa = "", string impressora = "")
     {
         try
         {
-            var resposta = await _cliente.PedirImpressaoAsync(tipo);
+            var resposta = await _cliente.PedirImpressaoAsync(tipo, setorId, motivo, senha, quantidade, justificativa, impressora);
             if (!resposta.Permitido)
             {
                 Status.Text = resposta.Mensagem == "" ? "Impressão não permitida." : resposta.Mensagem;
@@ -109,47 +121,63 @@ public partial class MainWindow : Window
                 PrintQueue = fila,
             };
             var paginas = Math.Max(1, _sessao?.Paginas ?? 1);
-            Status.Text = $"Preparando página 1 de {paginas}";
-            var primeira = resposta.Registro > 0
-                ? await _cliente.PaginaImpressaoAsync(1, resposta.Registro)
-                : await _cliente.PaginaAsync(1);
-            var paisagem = primeira.Width > primeira.Height && primeira.Height > 0;
-            OrientarImpressao(dialogo, paisagem);
-            var (largura, altura) = AreaDaFolha(dialogo, paisagem);
-            var documento = new FixedDocument();
-            for (var i = 1; i <= paginas; i++)
+            var registros = resposta.Registros.Count > 0
+                ? resposta.Registros
+                : new List<int> { resposta.Registro };
+            if (registros.Count == 0)
             {
-                Status.Text = $"Preparando página {i} de {paginas}";
-                var origem = i == 1
-                    ? primeira
-                    : resposta.Registro > 0
-                        ? await _cliente.PaginaImpressaoAsync(i, resposta.Registro)
-                        : await _cliente.PaginaAsync(i);
-                if (i == _numero)
-                {
-                    Pagina.Source = origem;
-                }
-                var folha = new FixedPage
-                {
-                    Width = largura,
-                    Height = altura,
-                    Background = Brushes.White,
-                };
-                folha.Children.Add(new Image
-                {
-                    Source = origem,
-                    Width = largura,
-                    Height = altura,
-                    Stretch = Stretch.Uniform,
-                });
-                var conteudo = new PageContent();
-                ((IAddChild)conteudo).AddChild(folha);
-                documento.Pages.Add(conteudo);
+                registros.Add(0);
             }
-            dialogo.PrintDocument(documento.DocumentPaginator, resposta.Marca == "" ? "Tiaraju" : resposta.Marca);
+            var via = 0;
+            foreach (var registro in registros)
+            {
+                via++;
+                Status.Text = registros.Count > 1
+                    ? $"Preparando via {via} de {registros.Count}"
+                    : $"Preparando página 1 de {paginas}";
+                var primeira = registro > 0
+                    ? await _cliente.PaginaImpressaoAsync(1, registro)
+                    : await _cliente.PaginaAsync(1);
+                var paisagem = primeira.Width > primeira.Height && primeira.Height > 0;
+                OrientarImpressao(dialogo, paisagem);
+                var (largura, altura) = AreaDaFolha(dialogo, paisagem);
+                var documento = new FixedDocument();
+                for (var i = 1; i <= paginas; i++)
+                {
+                    Status.Text = $"Via {via} de {registros.Count} · página {i} de {paginas}";
+                    var origem = i == 1
+                        ? primeira
+                        : registro > 0
+                            ? await _cliente.PaginaImpressaoAsync(i, registro)
+                            : await _cliente.PaginaAsync(i);
+                    if (i == _numero && via == 1)
+                    {
+                        Pagina.Source = origem;
+                    }
+                    var folha = new FixedPage
+                    {
+                        Width = largura,
+                        Height = altura,
+                        Background = Brushes.White,
+                    };
+                    folha.Children.Add(new Image
+                    {
+                        Source = origem,
+                        Width = largura,
+                        Height = altura,
+                        Stretch = Stretch.Uniform,
+                    });
+                    var conteudo = new PageContent();
+                    ((IAddChild)conteudo).AddChild(folha);
+                    documento.Pages.Add(conteudo);
+                }
+                dialogo.PrintDocument(documento.DocumentPaginator, resposta.Marca == "" ? "Tiaraju" : resposta.Marca);
+            }
             Status.Text = resposta.NumeroCopia == null
                 ? resposta.Marca
-                : $"{resposta.Marca} · via {resposta.NumeroCopia}";
+                : registros.Count > 1
+                    ? $"{registros.Count} vias emitidas, a partir da via {resposta.NumeroCopia}"
+                    : $"{resposta.Marca} · via {resposta.NumeroCopia}";
         }
         catch (Exception ex)
         {

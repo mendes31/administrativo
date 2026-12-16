@@ -143,6 +143,9 @@ jobs:
             public/adms/uploads/**
             app/public/adms/uploads/**
             .env
+            time-debug.php
+            public_test_kpi.php
+            diagnostico_php_apache.php
 
       - name: Aguardar retry (20s)
         if: steps.deploy_fast.outcome != 'success' && steps.deploy_lftp_changed.outcome != 'success' && steps.deploy1.outcome != 'success'
@@ -195,6 +198,9 @@ jobs:
             public/adms/uploads/**
             app/public/adms/uploads/**
             .env
+            time-debug.php
+            public_test_kpi.php
+            diagnostico_php_apache.php
 
       - name: Fallback lftp — upload only (repositório completo)
         id: deploy_lftp

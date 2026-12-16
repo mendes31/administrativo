@@ -46,6 +46,14 @@ storage/private/secrets/*
 !storage/private/secrets/.htaccess
 !storage/private/secrets/.gitkeep
 
+# Documentos controlados enviados e páginas geradas pelo visualizador
+storage/private/documentos/**
+!storage/private/documentos/.gitkeep
+
+# Compilação local do visualizador Windows
+desktop/Tiaraju.Visualizador/bin/
+desktop/Tiaraju.Visualizador/obj/
+
 
 # Arquivos gerados em runtime (SST, LGPD) — não versionar
 storage/sst/epi_fichas/**

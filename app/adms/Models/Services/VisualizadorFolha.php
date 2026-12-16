@@ -75,34 +75,44 @@ class VisualizadorFolha
         }
         $largura = imagesx($imagem);
         $altura = imagesy($imagem);
-        $faixa = imagecolorallocate($imagem, 255, 255, 255);
-        $texto = imagecolorallocate($imagem, 40, 40, 40);
-        $verde = imagecolorallocate($imagem, 31, 107, 69);
-        $alturaFaixa = 28 + ((count($linhas) + ($paginacao !== '' ? 1 : 0)) * 22);
-        imagefilledrectangle($imagem, 0, $altura - $alturaFaixa, $largura - 1, $altura - 1, $faixa);
-        imagefilledrectangle($imagem, 0, $altura - $alturaFaixa, $largura - 1, $altura - $alturaFaixa + 6, $verde);
         $fonte = 'C:\\Windows\\Fonts\\arial.ttf';
-        $y = $altura - $alturaFaixa + 24;
+        $usaFonte = function_exists('imagettftext') && is_file($fonte);
+        $alturaLinha = 20;
+        $alturaFaixa = 18 + (max(1, count($linhas)) * $alturaLinha);
+        $alturaUtil = max(1, $altura - $alturaFaixa);
+        $folha = imagecreatetruecolor($largura, $altura);
+        $faixa = imagecolorallocate($folha, 255, 255, 255);
+        $texto = imagecolorallocate($folha, 40, 40, 40);
+        $verde = imagecolorallocate($folha, 31, 107, 69);
+        imagefilledrectangle($folha, 0, 0, $largura - 1, $altura - 1, $faixa);
+        imagecopyresampled($folha, $imagem, 0, 0, 0, 0, $largura, $alturaUtil, $largura, $altura);
+        imagedestroy($imagem);
+        imagefilledrectangle($folha, 0, $alturaUtil, $largura - 1, $alturaUtil + 4, $verde);
+        $y = $alturaUtil + 18;
+        $primeira = true;
         foreach ($linhas as $linha) {
             $valor = (string) $linha;
-            if (function_exists('imagettftext') && is_file($fonte)) {
-                imagettftext($imagem, 12, 0, 24, $y, $texto, $fonte, $valor);
+            if ($usaFonte) {
+                imagettftext($folha, 11, 0, 24, $y, $texto, $fonte, $valor);
             } else {
-                imagestring($imagem, 5, 24, $y - 14, self::texto($valor), $texto);
+                imagestring($folha, 4, 24, $y - 12, self::texto($valor), $texto);
             }
-            $y += 22;
-        }
-        if ($paginacao !== '' && function_exists('imagettftext') && is_file($fonte)) {
-            $caixa = imagettfbbox(14, 0, $fonte, $paginacao);
-            $larguraTexto = is_array($caixa) ? (int) abs($caixa[2] - $caixa[0]) : 160;
-            imagettftext($imagem, 14, 0, max(24, $largura - $larguraTexto - 24), $y, $texto, $fonte, $paginacao);
-        } elseif ($paginacao !== '') {
-            imagestring($imagem, 5, max(24, $largura - 180), $y - 14, self::texto($paginacao), $texto);
+            if ($primeira && $paginacao !== '') {
+                if ($usaFonte) {
+                    $caixa = imagettfbbox(12, 0, $fonte, $paginacao);
+                    $larguraTexto = is_array($caixa) ? (int) abs($caixa[2] - $caixa[0]) : 160;
+                    imagettftext($folha, 12, 0, max(24, $largura - $larguraTexto - 24), $y, $texto, $fonte, $paginacao);
+                } else {
+                    imagestring($folha, 4, max(24, $largura - 180), $y - 12, self::texto($paginacao), $texto);
+                }
+            }
+            $primeira = false;
+            $y += $alturaLinha;
         }
         ob_start();
-        imagepng($imagem);
+        imagepng($folha);
         $saida = ob_get_clean();
-        imagedestroy($imagem);
+        imagedestroy($folha);
         if (!is_string($saida) || $saida === '') {
             throw new \RuntimeException('Não foi possível montar a página.');
         }

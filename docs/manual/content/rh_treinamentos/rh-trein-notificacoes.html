@@ -11,7 +11,7 @@
 <li>Defina antecedência (ex.: 30, 15, 7 dias antes do vencimento).</li>
 <li>Ative <strong>Notificação interna — eventos LNT (RH)</strong> e <strong>E-mail diário — eventos LNT (RH)</strong> para a equipe de treinamentos.</li>
 <li>Use <strong>Eventos LNT (RH)</strong> para consultar admissões, desligamentos e alterações de cargo.</li>
-<li>Use <strong>Testar Notificações</strong> para validar envio de pendências de treinamento.</li>
+<li>Na base local ou de homologação, use <strong>Testar Notificações</strong> para validar o envio de pendências. Em produção essa tela não abre.</li>
 <li>Monitore taxa de abertura e regularize pendências.</li>
 </ol>
 
@@ -40,7 +40,7 @@
     <dd>O marcador <em>[TESTE]</em> só vale em base local/homologação (banco com homolog/teste, localhost, etc.). Em produção não deve aparecer. Confira <code>DB_NAME</code>, <code>DB_HOST</code> e <code>URL_ADM</code> no <code>.env</code>.</dd>
     <dt>Clique na notificação não abre a tela</dt>
     <dd>Quem tem permissão de treinamentos deve acessar Eventos LNT. Se o aviso de permissão aparecer, peça ao admin para liberar <em>ListTrainingLntEvents</em> ou rode as migrations de páginas.</dd>
-    <dt>E-mail não chega</dt><dd>SMTP ou spam; teste com TestNotification.</dd>
+    <dt>E-mail não chega</dt><dd>SMTP ou spam. O teste de envio existe só na base local ou de homologação.</dd>
 <dt>Notificação duplicada</dt><dd>Múltiplos gatilhos com mesma antecedência.</dd>
 <dt>Push não funciona</dt><dd>Configure Push PWA em Administração.</dd>
 <dt>Colaborador sem e-mail</dt><dd>Cadastro incompleto em Usuários.</dd>

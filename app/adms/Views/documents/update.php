@@ -110,7 +110,17 @@ $id = $this->data['form']['id'] ?? '';
                         <option value="nao_controlado" <?php echo $classificacao !== 'controlado' ? 'selected' : ''; ?>>Não controlado</option>
                         <option value="controlado" <?php echo $classificacao === 'controlado' ? 'selected' : ''; ?>>Controlado</option>
                     </select>
-                    <div class="form-text">Não controlado permanece no navegador. Controlado só abre no programa instalado. Sem o programa, o conteúdo controlado não abre no navegador.</div>
+                    <div class="form-text">Não controlado permanece no navegador. Controlado em rascunho, revisão ou aprovação ainda se edita. Vigente e obsoleto não. A consulta e a via numerada abrem só na revisão vigente.</div>
+                </div>
+
+                <div class="col-md-6 col-sm-12">
+                    <label for="uso" class="form-label">Uso da via controlada</label>
+                    <?php $uso = ($this->data['form']['uso'] ?? '') === 'formulario' ? 'formulario' : 'posto'; ?>
+                    <select name="uso" class="form-select" id="uso">
+                        <option value="posto" <?php echo $uso === 'posto' ? 'selected' : ''; ?>>Posto — recolher quando a revisão mudar</option>
+                        <option value="formulario" <?php echo $uso === 'formulario' ? 'selected' : ''; ?>>Formulário — impresso e preenchido à mão</option>
+                    </select>
+                    <div class="form-text">Posto fica no setor e entra na lista de recolhimento. Formulário preenchido à mão não volta.</div>
                 </div>
 
                 <div class="col-12">

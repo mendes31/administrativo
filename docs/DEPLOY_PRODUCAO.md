@@ -142,7 +142,7 @@ git push origin dev-master
 
 ### 2. Acompanhar no GitHub
 
-**Actions → Deploy PHP para Kinghost (upload seguro)** — aguardar verde.
+**Actions → Deploy PHP para Kinghost (rápido + seguro)** — aguardar verde.
 
 ### 3. Migrations (se aplicável)
 

@@ -7,12 +7,14 @@ use App\adms\Models\Repository\TrainingsRepository;
 use App\adms\Models\Repository\UsersRepository;
 use App\adms\Models\Repository\TrainingApplicationsRepository;
 use App\adms\Controllers\Services\PageLayoutService;
+use App\adms\Helpers\AppEnvironmentHelper;
 use App\adms\Views\Services\LoadViewService;
 
 class CreateTestData
 {
     public function index(): void
     {
+        AppEnvironmentHelper::recusarFerramentaDeTeste();
         $data = [
             'title_head' => 'Criar Dados de Teste para Notificações',
             'menu' => 'gestao_treinamentos',
@@ -30,6 +32,7 @@ class CreateTestData
 
     public function createTestData(): void
     {
+        AppEnvironmentHelper::recusarFerramentaDeTeste();
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             header('Location: ' . $_ENV['URL_ADM'] . 'create-test-data');
             exit;

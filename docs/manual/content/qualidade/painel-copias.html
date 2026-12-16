@@ -1,0 +1,38 @@
+<h1>Painel de cópias controladas</h1>
+
+<h2>Função no sistema</h2>
+<p>Mostra onde estão as vias numeradas dos documentos controlados. Documento de posto entra na lista de recolhimento quando a revisão muda ou quando a revisão fica obsoleta. Formulário preenchido à mão não volta; o painel só aponta via em branco da revisão anterior ou obsoleta.</p>
+
+<p class="help-note"><strong>Visão geral do módulo:</strong> consulte também o tópico <em>Documentos (qualidade)</em> (<code>qualidade-documentos</code>) para o fluxo completo da área.</p>
+
+<p><strong>Quem acessa:</strong> usuários com permissão <em>ViewDocument</em>. A página <em>PainelCopias</em> acompanha essa permissão.</p>
+
+<h2>Fluxo principal</h2>
+<ol>
+    <li>Em <strong>Documentos</strong>, clique em <strong>Cópias</strong>.</li>
+    <li>Leia os números: vias de posto em uso, a recolher, sem recebimento, formulários do mês, formulários da revisão anterior e extraviadas.</li>
+    <li>A via nasce no visualizador, em <strong>Cópia controlada</strong>. A janela pede setor, quantidade de 1 a 5, justificativa e senha. A impressão sai na impressora do computador, sem PDF. Cada via ganha um código <strong>CC-ano-número</strong> e começa pendente.</li>
+    <li>No painel, <strong>Confirmar</strong> pede a senha de quem está logado. A senha não é gravada. O registro fica como senha confirmada nesta ação. <strong>Recolher</strong> pede a mesma senha e aparece depois, no documento de posto.</li>
+    <li>No formulário da revisão anterior, <strong>Inutilizar em branco</strong> vale só para o papel que ainda não foi preenchido. O preenchido permanece no setor como registro da operação.</li>
+</ol>
+
+<h2>Campos e parâmetros</h2>
+<p class="text-muted small">O que cada campo afeta no sistema.</p>
+<div class="help-field"><strong>Vias de posto em uso</strong> Revisão atual que ainda está no setor.</div>
+<div class="help-field"><strong>A recolher</strong> Revisão anterior em uso ou recebida. É a lista para buscar o papel.</div>
+<div class="help-field"><strong>Sem recebimento</strong> Via emitida sem confirmação de quem recebeu.</div>
+<div class="help-field"><strong>Formulários no mês</strong> Quantidade emitida no mês, por documento, revisão e setor.</div>
+<div class="help-field"><strong>Formulários da revisão anterior</strong> Vias ainda marcadas como emitidas. Não inclui papel já inutilizado.</div>
+<div class="help-field"><strong>Extraviadas</strong> Vias que o setor informou como perdidas.</div>
+
+<h2>Problemas comuns</h2>
+<dl>
+    <dt>Não vejo o menu desta tela</dt>
+    <dd>Permissão <em>ViewDocument</em> ausente no seu nível de acesso. Solicite inclusão no pacote correto.</dd>
+    <dt>O painel está zerado</dt>
+    <dd>A consulta no navegador e a impressão sem número não entram aqui. A via aparece depois de <strong>Cópia controlada</strong> no visualizador.</dd>
+    <dt>Não consigo inutilizar um formulário da revisão atual</dt>
+    <dd>A inutilização é da via em branco da revisão anterior. A revisão atual continua emitida até alguém usar o papel.</dd>
+    <dt>Pressione F1 nesta tela para reabrir esta ajuda contextual</dt>
+    <dd>Consulte o fluxo abaixo e a visão geral do módulo quando precisar de contexto.</dd>
+</dl>

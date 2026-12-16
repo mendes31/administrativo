@@ -167,4 +167,17 @@ final class AppEnvironmentHelper
 
         return '*** AMBIENTE DE TESTE / HOMOLOGAÇÃO' . $extra . ' — esta mensagem NÃO é da base de produção. ***';
     }
+
+    /**
+     * Ferramenta de diagnóstico só existe na base local ou de homologação.
+     */
+    public static function recusarFerramentaDeTeste(): void
+    {
+        if (self::isLocalTestEnvironment()) {
+            return;
+        }
+
+        http_response_code(403);
+        exit('Indisponível neste ambiente.');
+    }
 }

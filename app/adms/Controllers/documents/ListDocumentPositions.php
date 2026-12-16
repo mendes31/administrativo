@@ -4,6 +4,7 @@ namespace App\adms\Controllers\documents;
 
 use App\adms\Controllers\Services\PageLayoutService;
 use App\adms\Helpers\CSRFHelper;
+use App\adms\Models\Repository\DocumentoLeituraRepository;
 use App\adms\Models\Repository\DocumentPositionsRepository;
 use App\adms\Models\Repository\DocumentsRepository;
 use App\adms\Models\Repository\PositionsRepository;
@@ -135,6 +136,10 @@ class ListDocumentPositions
                     'adms_position_id' => $cargoId
                 ]);
             }
+        }
+        $documento = (new DocumentsRepository())->getDocument((int) $document_id);
+        if (is_array($documento) && DocumentsRepository::podeAbrirControlado($documento)) {
+            (new DocumentoLeituraRepository())->gerar((int) $document_id);
         }
         $_SESSION['success'] = 'Treinamentos obrigatórios atualizados com sucesso!';
         header('Location: ' . $_ENV['URL_ADM'] . 'list-document-positions/' . $document_id);

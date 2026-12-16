@@ -130,8 +130,12 @@ class FileServer
             return;
         }
 
-        // Currículos: sessão + autorização por objeto; dual-read (privado/legado).
         $normalizedForAuth = str_replace('\\', '/', strtolower(ltrim($path, '/')));
+        if (!str_starts_with($normalizedForAuth, 'rh_candidatos/')) {
+            $this->exigirSessao($normalizedForAuth);
+        }
+
+        // Currículos: sessão + autorização por objeto; dual-read (privado/legado).
         if (str_starts_with($normalizedForAuth, 'rh_candidatos/')) {
             if (empty($_SESSION['user_id'])) {
                 $this->sendError('Acesso não autorizado', 401);
@@ -306,7 +310,7 @@ class FileServer
 
             header('Content-Type: ' . $mimeType);
             header('Content-Length: ' . $fileSize);
-            header('Cache-Control: public, max-age=31536000, immutable');
+            header('Cache-Control: private, max-age=86400');
             header('Expires: ' . gmdate('D, d M Y H:i:s \G\M\T', time() + 31536000));
         } else {
             header('Content-Type: ' . $mimeType);
@@ -366,6 +370,25 @@ class FileServer
         $path = ltrim($path, '/');
         
         return $path;
+    }
+
+    /**
+     * Política, informativo e evento são de todos os colaboradores, inclusive no PWA.
+     * Basta a sessão. Sem login, o arquivo não abre. O ícone do aplicativo e o avatar
+     * padrão da tela de entrada continuam públicos.
+     */
+    private function exigirSessao(string $normalizedPath): void
+    {
+        if ($normalizedPath === 'users/icon_user.png' || $normalizedPath === 'users/1/pwa-icon-512.png') {
+            return;
+        }
+        // O convite de fora da empresa abre a foto do evento sem login.
+        if (str_starts_with($normalizedPath, 'company_events/')) {
+            return;
+        }
+        if (empty($_SESSION['user_id'])) {
+            $this->sendError('Acesso não autorizado', 401);
+        }
     }
 
     private function sendError(string $message, int $code): void

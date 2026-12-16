@@ -27,6 +27,24 @@ public sealed class SessaoDocumento
 
     [JsonPropertyName("pode_copia_controlada")]
     public bool PodeCopiaControlada { get; set; }
+
+    [JsonPropertyName("uso")]
+    public string Uso { get; set; } = "posto";
+
+    [JsonPropertyName("revisao")]
+    public string Revisao { get; set; } = "";
+
+    [JsonPropertyName("departamentos")]
+    public List<DepartamentoDocumento> Departamentos { get; set; } = new();
+}
+
+public sealed class DepartamentoDocumento
+{
+    [JsonPropertyName("id")]
+    public int Id { get; set; }
+
+    [JsonPropertyName("nome")]
+    public string Nome { get; set; } = "";
 }
 
 public sealed class RespostaImpressao
@@ -42,6 +60,9 @@ public sealed class RespostaImpressao
 
     [JsonPropertyName("registro")]
     public int Registro { get; set; }
+
+    [JsonPropertyName("registros")]
+    public List<int> Registros { get; set; } = new();
 
     [JsonPropertyName("marca")]
     public string Marca { get; set; } = "";
@@ -114,7 +135,7 @@ public sealed class ClienteTiaraju
         return BitmapDeBytes(bytes);
     }
 
-    public async Task<RespostaImpressao> PedirImpressaoAsync(string tipo)
+    public async Task<RespostaImpressao> PedirImpressaoAsync(string tipo, int setorId = 0, string motivo = "", string senha = "", int quantidade = 1, string justificativa = "", string impressora = "")
     {
         if (_token == "demo")
         {
@@ -126,7 +147,16 @@ public sealed class ClienteTiaraju
             };
         }
 
-        var resposta = await _http.PostAsJsonAsync($"{_urlBase}/visualizador/impressao", new { tipo });
+        var resposta = await _http.PostAsJsonAsync($"{_urlBase}/visualizador/impressao", new Dictionary<string, object?>
+        {
+            ["tipo"] = tipo,
+            ["setor_id"] = setorId,
+            ["motivo"] = motivo,
+            ["senha"] = senha,
+            ["quantidade"] = quantidade,
+            ["justificativa"] = justificativa,
+            ["impressora"] = impressora,
+        });
         resposta.EnsureSuccessStatusCode();
         return await resposta.Content.ReadFromJsonAsync<RespostaImpressao>()
             ?? new RespostaImpressao { Mensagem = "Resposta vazia do servidor." };

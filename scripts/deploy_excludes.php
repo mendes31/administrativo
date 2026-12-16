@@ -46,6 +46,9 @@ function deployExcludeRootFiles(): array
         'LICENSE.txt',
         '.env',
         '.ftp-deploy-sync-state.json',
+        'time-debug.php',
+        'public_test_kpi.php',
+        'diagnostico_php_apache.php',
     ];
 }
 
@@ -121,6 +124,9 @@ function deployExcludeYamlBlock(): string
         'public/adms/uploads/**',
         'app/public/adms/uploads/**',
         '.env',
+        'time-debug.php',
+        'public_test_kpi.php',
+        'diagnostico_php_apache.php',
     ];
 
     return implode("\n", $lines);

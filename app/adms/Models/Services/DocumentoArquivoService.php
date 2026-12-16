@@ -75,6 +75,33 @@ final class DocumentoArquivoService
         ];
     }
 
+    public static function hashArquivo(string $relativo): string
+    {
+        $caminho = self::caminhoAbsoluto($relativo);
+        if ($caminho === null) {
+            throw new \RuntimeException('Arquivo da revisão não encontrado para calcular o hash.');
+        }
+        $hash = hash_file('sha256', $caminho);
+        if (!is_string($hash) || strlen($hash) !== 64) {
+            throw new \RuntimeException('Não foi possível calcular o hash do arquivo.');
+        }
+
+        return $hash;
+    }
+
+    public static function caminhoAbsoluto(string $relativo): ?string
+    {
+        $relativo = str_replace('\\', '/', trim($relativo));
+        if ($relativo === '' || str_contains($relativo, '..') || !str_starts_with($relativo, 'documentos/')) {
+            return null;
+        }
+        $raiz = (defined('APP_ROOT') && APP_ROOT !== '') ? APP_ROOT : dirname(__DIR__, 4);
+        $caminho = $raiz . DIRECTORY_SEPARATOR . 'storage' . DIRECTORY_SEPARATOR . 'private'
+            . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relativo);
+
+        return is_file($caminho) ? $caminho : null;
+    }
+
     public static function tamanhoLegivel(mixed $bytes): string
     {
         $valor = (int) $bytes;

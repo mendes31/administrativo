@@ -59,6 +59,9 @@ mirror -R --parallel=2 --only-newer --continue --no-perms --verbose \
   --exclude-glob app/storage/logs/** \
   --exclude-glob public/adms/uploads/** \
   --exclude-glob app/public/adms/uploads/** \
+  --exclude-glob time-debug.php \
+  --exclude-glob public_test_kpi.php \
+  --exclude-glob diagnostico_php_apache.php \
   --exclude-glob 'app/adms/Controllers/receive copy/**' \
   ./ ./
 quit

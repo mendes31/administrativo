@@ -55,6 +55,11 @@ class UpdateDocument
 
         $viewDocument = new DocumentsRepository();
         $this->data['form'] = $viewDocument->getDocument((int) $id);
+        if (is_array($this->data['form']) && !DocumentsRepository::editavel($this->data['form'])) {
+            $_SESSION['error'] = 'Revisão vigente ou obsoleta não se edita. Na visualização, abra uma nova revisão.';
+            header("Location: {$_ENV['URL_ADM']}view-document/$id");
+            return;
+        }
         if (!$this->data['form']) {
             GenerateLog::generateLog("error", "Documento não encontrado", ['id' => (int) $id]);
             $_SESSION['error'] = "Documento não encontrado!";
@@ -139,6 +144,12 @@ class UpdateDocument
 
         // Atualizar o documento
         $documentUpdate = new DocumentsRepository();
+        $atual = $documentUpdate->getDocument((int) $this->data['form']['id']);
+        if (is_array($atual) && !DocumentsRepository::editavel($atual)) {
+            $_SESSION['error'] = 'Revisão vigente ou obsoleta não se edita. Na visualização, abra uma nova revisão.';
+            header("Location: {$_ENV['URL_ADM']}view-document/{$this->data['form']['id']}");
+            return;
+        }
         $enviado = $_FILES['arquivo'] ?? [];
         if ((int) ($enviado['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE && ($enviado['name'] ?? '') !== '') {
             $this->data['form'] = array_merge(

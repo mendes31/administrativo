@@ -167,9 +167,12 @@ $h = static function (string $value): string {
             <?php
             $sectionDom = 'sec-' . preg_replace('/[^A-Za-z0-9_-]/', '', (string) $section['code']);
             $doneInSection = 0;
+            $doingInSection = 0;
             foreach ($section['items'] as $itemRow) {
                 if (($itemRow['status'] ?? '') === 'feito') {
                     $doneInSection++;
+                } elseif (($itemRow['status'] ?? '') === 'em_andamento') {
+                    $doingInSection++;
                 }
             }
             ?>
@@ -179,6 +182,9 @@ $h = static function (string $value): string {
                         <span class="me-2 fw-semibold"><?= $h((string) $section['code']) ?></span>
                         <?= $h((string) $section['title']) ?>
                         <span class="badge bg-light text-dark ms-2"><?= $doneInSection ?>/<?= count($section['items']) ?> feitos</span>
+                        <?php if ($doingInSection > 0): ?>
+                            <span class="badge bg-warning text-dark ms-1"><?= $doingInSection ?> em andamento</span>
+                        <?php endif; ?>
                     </button>
                 </h2>
                 <div id="<?= $h($sectionDom) ?>" class="accordion-collapse collapse" data-bs-parent="#rdc658-accordion">

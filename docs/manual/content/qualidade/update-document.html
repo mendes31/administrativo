@@ -10,15 +10,16 @@
 <h2>Fluxo principal (passo a passo)</h2>
 <ol>
     <li>Na listagem, localize o registro e clique em <strong>Editar</strong>.</li>
-    <li>Altere código, nome, revisão, datas, status, classificação ou substitua o arquivo. Não controlado fica no navegador. Controlado passa a abrir só no programa instalado.</li>
+    <li>Altere código, nome, revisão, datas, status, classificação ou substitua o arquivo enquanto o documento controlado estiver em rascunho, revisão, aprovação, ou vigente sem aprovação nesta tela. Depois de aprovar, esta tela não abre. Obsoleto não abre. Não controlado continua editável.</li>
     <li>Ao salvar, a confirmação pede o motivo, a justificativa e a sua senha. A senha não é gravada. A trilha identifica quem alterou.</li>
     <li>Teste com um usuário do perfil impactado (logout/login) se mudou permissões ou status.</li>
 </ol>
 
 <h2>Campos e parâmetros</h2>
 <p class="text-muted small">O que cada campo afeta no sistema.</p>
-<div class="help-field"><strong>Classificação</strong> Define se o documento exige o visualizador. A mudança pede motivo, justificativa e senha de quem está logado.</div>
-<div class="help-field"><strong>Campos editáveis</strong> Código, nome, versão, status e classificação. O ID e as datas não são editáveis nesta tela.</div>
+<div class="help-field"><strong>Classificação</strong> Não controlado fica no navegador. Controlado abre no navegador só para consulta. A via numerada sai no visualizador. A mudança pede motivo, justificativa e senha de quem está logado.</div>
+<div class="help-field"><strong>Uso da via controlada</strong> Posto é recolhido na revisão nova. Formulário controla a via em branco e não recolhe o papel preenchido.</div>
+<div class="help-field"><strong>Campos editáveis</strong> Código, nome, versão, status e classificação, só antes de a revisão ficar vigente. O ID não é editável nesta tela.</div>
 
 <h2>Problemas comuns</h2>
 <dl>

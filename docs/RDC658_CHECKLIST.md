@@ -40,10 +40,10 @@ o código entra em seguida.
 - [ ] A3. Retirar do histórico do Git logs, `storage/private` e uploads com dado pessoal (`git filter-repo`), com cópia de segurança do repositório antes.
 - [ ] A4. Avaliar com o DPO se a exposição de dado pessoal exige comunicação de incidente (LGPD).
 - [x] A5. Parar de gravar a senha digitada no log de falha de login (`ValidationUserLogin.php`). Evidência: o log passa a gravar o usuário; `GenerateLog` omite a chave `password`.
-- [ ] A6. Bloquear `scripts/*.php` no `.htaccess` (hoje a pasta está liberada para diagnóstico).
-- [ ] A7. Servir anexos de políticas, informativos e demais uploads só com sessão e permissão. Hoje `FileServer` exige sessão apenas para `rh_candidatos/`, e o arquivo está em `public/adms/uploads`.
+- [x] A6. Bloquear `scripts/*.php` no `.htaccess` (hoje a pasta está liberada para diagnóstico). Evidência: `scripts/.htaccess` nega o navegador; a regra `^scripts/` responde 403. `php scripts/...` na linha de comando continua.
+- [x] A7. Servir anexos de políticas, informativos e demais uploads só com sessão e permissão. Hoje `FileServer` exige sessão apenas para `rh_candidatos/`, e o arquivo está em `public/adms/uploads`. Evidência: a URL direta de `public/adms/uploads` responde 403. Política e informativo abrem para qualquer colaborador logado, inclusive no PWA. A foto do evento no convite de fora continua sem login. O ícone do aplicativo na tela de entrada permanece público.
 - [ ] A8. Criar branch de produção, proteger com pull request e fazer o `deploy.yml` publicar só a partir dela. Hoje o workflow dispara em `main` e `dev-master`.
-- [ ] A9. Desligar `display_errors` em produção e tirar do pacote publicado `time-debug.php`, `public_test_kpi.php`, `diagnostico_php_apache.php`, `CreateTestData` e `TestNotification`.
+- [x] A9. Desligar `display_errors` em produção e tirar do pacote publicado `time-debug.php`, `public_test_kpi.php`, `diagnostico_php_apache.php`, `CreateTestData` e `TestNotification`. Evidência: na base local o erro continua visível; fora dela fica desligado. Os três scripts da raiz respondem 403 e não entram no FTP. `CreateTestData` e `TestNotification` recusam o acesso fora da base local, e o menu some em produção.
 
 ## B — Trilha de auditoria e identidade
 
@@ -67,7 +67,7 @@ o código entra em seguida.
 
 Extrair o padrão do holerite (`SignPayrollDocument`). Certificado ICP-Brasil não é exigência para uso interno.
 
-- [ ] C1. `ElectronicSignatureService`: senha a cada assinatura, significado (elaborado, revisado, aprovado, verificado, ciente, liberado), hash do conteúdo, IP, data/hora, tabela `adms_signatures`.
+- [x] C1. `ElectronicSignatureService`: senha a cada assinatura, significado (elaborado, revisado, aprovado, verificado, ciente, liberado), hash do conteúdo, IP, data/hora, tabela `adms_signatures`. Evidência: a senha não é gravada. O ciclo do documento e a confirmação de leitura gravam o significado, o hash, o IP e o horário. Tornar obsoleto usa o significado Tornado obsoleto. Liberado fica disponível no serviço.
 - [ ] C2. Alterar o registro depois invalida a assinatura e exige nova assinatura. Versão aprovada não se edita.
 - [ ] C3. Quem elaborou não aprova o mesmo documento.
 - [ ] C4. Falha de senha na assinatura conta para o bloqueio e gera evento.
@@ -79,14 +79,16 @@ Extrair o padrão do holerite (`SignPayrollDocument`). Certificado ICP-Brasil n�
 
 Substitui o cadastro atual de Garantia da Qualidade e o fluxo de políticas quando o documento for controlado.
 
-- [ ] D1. Ciclo Rascunho → Revisão → Aprovação → Vigente → Obsoleto, cada transição com assinatura. Versão aprovada é imutável.
+Consulta no navegador: o documento controlado abre para leitura, com marca de cópia não controlada e sem número de via. A via numerada continua só no visualizador do Windows.
+
+- [ ] D1. Ciclo Rascunho → Revisão → Aprovação → Vigente → Obsoleto, cada transição com assinatura. Versão aprovada é imutável. Em andamento: cada passagem grava assinatura com significado e hash. A senha não é gravada. Aprovar torna obsoleta a vigente anterior. A revisão aprovada nesta tela não se edita. Documento vigente anterior a esta regra continua editável até alguém aprovar. Quem elaborou ainda pode aprovar o mesmo registro (C3).
 - [ ] D2. Tipo de documento com classificação Público, Interno, Controlado ou Restrito, e flags de download, impressão, marca d'água, ciência e revisão periódica. Documento individual só restringe, nunca afrouxa o tipo.
-- [ ] D3. Arquivo em `storage/private`, servido por rota autenticada, com hash SHA-256 da versão publicada.
+- [x] D3. Arquivo em `storage/private`, servido por rota autenticada, com hash SHA-256 da versão publicada. Evidência: o arquivo não é entregue ao navegador. A aprovação grava o SHA-256 em `adms_documents.arquivo_hash` e na assinatura.
 - [ ] D4. Visualizador: página vira imagem no servidor, com marca d'água do usuário, URL de vida curta, sem entregar o PDF ao navegador. Impressão e download só pelos botões do sistema, quando o tipo permitir.
-- [ ] D5. Cópia controlada numerada: destino, emissão, recebimento assinado, recolhimento quando a versão ficar obsoleta.
+- [ ] D5. Cópia controlada numerada: destino, emissão, recebimento assinado, recolhimento quando a versão ficar obsoleta. Em andamento: a via grava setor, justificativa e senha de quem emitiu. Confirmar e recolher pedem a senha de quem está logado; a senha não é gravada. Revisão obsoleta entra na lista de recolhimento mesmo sem mudar o número da revisão.
 - [ ] D6. Cópia não controlada com tarja de usuário, data e hora, e registro do evento.
 - [ ] D7. Cada abertura, impressão, download e tentativa bloqueada entra na trilha.
-- [ ] D8. Nova versão vigente gera pendência de leitura/treinamento para os cargos vinculados.
+- [ ] D8. Nova versão vigente gera pendência de leitura/treinamento para os cargos vinculados. Em andamento: ao ficar vigente, cada colaborador ativo do cargo obrigatório ganha pendência de leitura. A confirmação pede a senha de quem lê; a senha não é gravada. A nova revisão herda os cargos. O treinamento da matriz ainda não abre sozinho.
 - [ ] D9. Rodapé padrão em PDF do núcleo: versão do sistema, usuário, data e hora, classificação da cópia.
 - [ ] D10. Limite registrado para a GQ: print de tela e foto do monitor não são impedíveis. O controle é marca d'água, trilha e procedimento.
 

@@ -43,10 +43,6 @@ if (file_exists(__DIR__ . '/../vendor/autoload.php')) {
     $publicUriRx = ($uriDirPrefix === '')
         ? '^/public/'
         : '^' . preg_quote($uriDirPrefix, '#') . '/public/';
-    $scriptsUriRx = ($uriDirPrefix === '')
-        ? '^/scripts/.*\\.php$'
-        : '^' . preg_quote($uriDirPrefix, '#') . '/scripts/.*\\.php$';
-
 echo "🔧 Gerando .htaccess dinamicamente...\n";
 echo "📁 URL configurada: $urlAdm\n";
 echo "📁 RewriteBase: $rewriteBase\n\n";
@@ -67,6 +63,10 @@ RewriteRule ^database/ - [F]
 RewriteRule ^logs/ - [F]
 RewriteRule ^routes/ - [F]
 RewriteRule ^vendor/ - [F]
+RewriteRule ^scripts/ - [F,L]
+RewriteRule ^public/adms/uploads/users/icon_user\.png$ - [L]
+RewriteRule ^public/adms/uploads/users/1/pwa-icon-512\.png$ - [L]
+RewriteRule ^public/adms/uploads/ - [F,L]
 
 # Não reescrever se for arquivo ou diretório físico
 RewriteCond %{REQUEST_FILENAME} !-f
@@ -74,9 +74,6 @@ RewriteCond %{REQUEST_FILENAME} !-d
 
 # Assets estáticos em public/ (não passar pelo index.php)
 RewriteCond %{REQUEST_URI} !{$publicUriRx}
-
-# Scripts PHP de diagnóstico (opcional)
-RewriteCond %{REQUEST_URI} !{$scriptsUriRx}
 
 # Redireciona o resto para index.php, preservando query string (QSA) — necessário para serve-file?path=...
 RewriteRule ^(.+)$ index.php?url=$1 [QSA,L]
@@ -117,6 +114,10 @@ Options -Indexes
 </FilesMatch>
 
 <FilesMatch "^README\.md$">
+    Require all denied
+</FilesMatch>
+
+<FilesMatch "^(time-debug|public_test_kpi|diagnostico_php_apache)\.php$">
     Require all denied
 </FilesMatch>
 HTACCESS;

@@ -50,15 +50,20 @@ AddType application/javascript .js
 RewriteEngine On
 RewriteBase /administrativo/
 
+# Scripts de manutenção só pela linha de comando, nunca pela URL
+RewriteRule ^scripts/ - [F,L]
+
+# Ícones da tela de login continuam públicos. O resto do upload só passa pelo serve-file.
+RewriteRule ^public/adms/uploads/users/icon_user\.png$ - [L]
+RewriteRule ^public/adms/uploads/users/1/pwa-icon-512\.png$ - [L]
+RewriteRule ^public/adms/uploads/ - [F,L]
+
 # Não reescrever se for arquivo ou diretório físico
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 
 # Permitir acesso direto à pasta public (assets estáticos)
 RewriteCond %{REQUEST_URI} !^/administrativo/public/
-
-# Permitir acesso direto à pasta scripts (apenas para diagnóstico - REMOVER EM PRODUÇÃO)
-RewriteCond %{REQUEST_URI} !^/administrativo/scripts/.*\.php$
 
 # Redirecionar o resto para index.php, preservando subdiretórios e pontos
 RewriteRule ^(.+)$ index.php?url=$1 [QSA,L]
@@ -107,5 +112,9 @@ RewriteRule ^vendor/ - [F]
 </FilesMatch>
 
 <FilesMatch "^README\.md$">
+    Require all denied
+</FilesMatch>
+
+<FilesMatch "^(time-debug|public_test_kpi|diagnostico_php_apache)\.php$">
     Require all denied
 </FilesMatch>

@@ -1,6 +1,7 @@
 <?php
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
+ini_set('display_errors', '0');
+ini_set('display_startup_errors', '0');
+ini_set('log_errors', '1');
 error_reporting(E_ALL);
 
 use Routes\PageController;
@@ -38,6 +39,11 @@ $dotenv->load();
 // Definir o timezone
 \App\adms\Helpers\EnvLoader::applyTimezone();
 \App\adms\Helpers\FatalErrorPage::register();
+
+if (\App\adms\Helpers\AppEnvironmentHelper::isLocalTestEnvironment()) {
+    ini_set('display_errors', '1');
+    ini_set('display_startup_errors', '1');
+}
 
 
 // Instanciar a classe PageController, responsável em tratar a URL

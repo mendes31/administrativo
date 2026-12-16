@@ -4,6 +4,8 @@ namespace App\adms\Models\Repository;
 
 use App\adms\Helpers\GenerateLog;
 use App\adms\Models\Services\DbConnection;
+use App\adms\Models\Services\DocumentoArquivoService;
+use App\adms\Models\Services\ElectronicSignatureService;
 use App\adms\Models\Services\LogAlteracaoService;
 use Exception;
 use PDO;
@@ -35,7 +37,7 @@ class DocumentsRepository extends DbConnection
     public function getAllDocuments(int $page = 1, int $limitResult = 10, string $filterCodDoc = '', string $filterName = '', string $filterVersion = '', string $filterStatus = ''): array
     {
         $offset = max(0, ($page - 1) * $limitResult);
-        $sql = 'SELECT id, cod_doc, name_doc, version, active, classificacao, data_revisao, data_aprovacao, arquivo_nome, arquivo_extensao, arquivo_tamanho
+        $sql = 'SELECT id, cod_doc, name_doc, version, active, classificacao, ciclo, ciclo_formal, data_revisao, data_aprovacao, arquivo_nome, arquivo_extensao, arquivo_tamanho
                 FROM adms_documents';
         $where = [];
         $params = [];
@@ -121,7 +123,7 @@ class DocumentsRepository extends DbConnection
     public function getDocument(int $id): array|bool
     {
         // QUERY para recuperar o registro do banco de dados
-        $sql = 'SELECT id, cod_doc, name_doc, version, active, classificacao, data_revisao, data_aprovacao, arquivo_nome, arquivo_extensao, arquivo_tamanho, arquivo_caminho, created_at, updated_at
+        $sql = 'SELECT id, cod_doc, name_doc, version, active, classificacao, uso, ciclo, ciclo_formal, data_revisao, data_aprovacao, arquivo_nome, arquivo_extensao, arquivo_tamanho, arquivo_caminho, arquivo_hash, created_at, updated_at
                 FROM adms_documents
                 WHERE id = :id
                 ORDER BY name_doc ASC';
@@ -150,7 +152,9 @@ class DocumentsRepository extends DbConnection
         try {            
 
             // QUERY para cadastrar documento
-            $sql = 'INSERT INTO adms_documents (cod_doc, name_doc, version, active, classificacao, data_revisao, data_aprovacao, created_at) VALUES (:cod_doc, :name_doc, :version, :active, :classificacao, :data_revisao, :data_aprovacao, :created_at)';
+            $classificacao = self::normalizarClassificacao($data['classificacao'] ?? '');
+            $ciclo = $classificacao === 'controlado' ? 'rascunho' : 'vigente';
+            $sql = 'INSERT INTO adms_documents (cod_doc, name_doc, version, active, classificacao, uso, ciclo, data_revisao, data_aprovacao, created_at) VALUES (:cod_doc, :name_doc, :version, :active, :classificacao, :uso, :ciclo, :data_revisao, :data_aprovacao, :created_at)';
 
             // Preparar a QUERY
             $stmt = $this->getConnection()->prepare($sql);
@@ -159,8 +163,10 @@ class DocumentsRepository extends DbConnection
             $stmt->bindValue(':cod_doc', $data['cod_doc'], PDO::PARAM_STR);
             $stmt->bindValue(':name_doc', $data['name_doc'], PDO::PARAM_STR);   
             $stmt->bindValue(':version', $data['version'], PDO::PARAM_STR);
-            $stmt->bindValue(':active', $data['active'], PDO::PARAM_BOOL);
-            $stmt->bindValue(':classificacao', self::normalizarClassificacao($data['classificacao'] ?? ''));
+            $stmt->bindValue(':active', $ciclo === 'rascunho' ? 1 : $data['active'], PDO::PARAM_BOOL);
+            $stmt->bindValue(':classificacao', $classificacao);
+            $stmt->bindValue(':uso', self::normalizarUso($data['uso'] ?? ''));
+            $stmt->bindValue(':ciclo', $ciclo);
             $this->bindData($stmt, ':data_revisao', self::dataOuNulo($data['data_revisao'] ?? null));
             $this->bindData($stmt, ':data_aprovacao', self::dataOuNulo($data['data_aprovacao'] ?? null));
             $stmt->bindValue(':created_at', date("Y-m-d H:i:s"));
@@ -178,8 +184,10 @@ class DocumentsRepository extends DbConnection
                     'cod_doc' => $data['cod_doc'],
                     'name_doc' => $data['name_doc'],
                     'version' => $data['version'],
-                    'active' => $data['active'],
-                    'classificacao' => self::normalizarClassificacao($data['classificacao'] ?? ''),
+                    'active' => $ciclo === 'rascunho' ? 1 : $data['active'],
+                    'classificacao' => $classificacao,
+                    'uso' => self::normalizarUso($data['uso'] ?? ''),
+                    'ciclo' => $ciclo,
                     'data_revisao' => self::dataOuNulo($data['data_revisao'] ?? null),
                     'data_aprovacao' => self::dataOuNulo($data['data_aprovacao'] ?? null),
                     'created_at' => date("Y-m-d H:i:s")
@@ -222,14 +230,30 @@ class DocumentsRepository extends DbConnection
             }
             // Recuperar dados antigos antes da atualização
             $oldData = $this->getDocument($data['id']);
+            if (is_array($oldData) && !self::editavel($oldData)) {
+                if ($transacaoPropria && $conn->inTransaction()) {
+                    $conn->rollBack();
+                }
+                return false;
+            }
             
             // QUERY para atualizar documento
+            $classificacaoNova = self::normalizarClassificacao($data['classificacao'] ?? '');
+            $cicloGravar = is_array($oldData) ? (string) ($oldData['ciclo'] ?? 'vigente') : 'vigente';
+            if ($classificacaoNova === 'controlado' && is_array($oldData) && ($oldData['classificacao'] ?? '') !== 'controlado') {
+                $cicloGravar = 'rascunho';
+            }
+            if ($classificacaoNova !== 'controlado') {
+                $cicloGravar = !empty($data['active']) ? 'vigente' : 'obsoleto';
+            }
             $sql = 'UPDATE adms_documents SET 
                     cod_doc = :cod_doc, 
                     name_doc = :name_doc, 
                     version = :version, 
                     active = :active,
                     classificacao = :classificacao,
+                    uso = :uso,
+                    ciclo = :ciclo,
                     data_revisao = :data_revisao,
                     data_aprovacao = :data_aprovacao,
                     updated_at = :updated_at';
@@ -248,7 +272,9 @@ class DocumentsRepository extends DbConnection
             $stmt->bindValue(':name_doc', $data['name_doc'], PDO::PARAM_STR);
             $stmt->bindValue(':version', $data['version'], PDO::PARAM_STR);
             $stmt->bindValue(':active', $data['active'], PDO::PARAM_BOOL);
-            $stmt->bindValue(':classificacao', self::normalizarClassificacao($data['classificacao'] ?? ''));
+            $stmt->bindValue(':classificacao', $classificacaoNova);
+            $stmt->bindValue(':uso', self::normalizarUso($data['uso'] ?? ''));
+            $stmt->bindValue(':ciclo', $cicloGravar);
             $this->bindData($stmt, ':data_revisao', self::dataOuNulo($data['data_revisao'] ?? null));
             $this->bindData($stmt, ':data_aprovacao', self::dataOuNulo($data['data_aprovacao'] ?? null));
             if ($comArquivo) {
@@ -271,7 +297,9 @@ class DocumentsRepository extends DbConnection
                     'name_doc' => $data['name_doc'],
                     'version' => $data['version'],
                     'active' => $data['active'],
-                    'classificacao' => self::normalizarClassificacao($data['classificacao'] ?? ''),
+                    'classificacao' => $classificacaoNova,
+                    'uso' => self::normalizarUso($data['uso'] ?? ''),
+                    'ciclo' => $cicloGravar,
                     'data_revisao' => self::dataOuNulo($data['data_revisao'] ?? null),
                     'data_aprovacao' => self::dataOuNulo($data['data_aprovacao'] ?? null),
                     'arquivo_nome' => $data['arquivo_nome'] ?? ($oldData['arquivo_nome'] ?? null),
@@ -331,6 +359,12 @@ class DocumentsRepository extends DbConnection
             }
             // Recuperar dados antes da exclusão
             $oldData = $this->getDocument($id);
+            if (is_array($oldData) && !self::podeApagar($oldData)) {
+                if ($transacaoPropria && $conn->inTransaction()) {
+                    $conn->rollBack();
+                }
+                return false;
+            }
            
             $sql = 'DELETE FROM adms_documents WHERE id = :id LIMIT 1';
 
@@ -411,7 +445,7 @@ class DocumentsRepository extends DbConnection
     {
 
         // QUERY para recuperar os registros do banco de dados
-        $sql = 'SELECT id, cod_doc, name_doc, version, active, classificacao, data_revisao, data_aprovacao, arquivo_nome, arquivo_extensao, arquivo_tamanho
+        $sql = 'SELECT id, cod_doc, name_doc, version, active, classificacao, ciclo, ciclo_formal, data_revisao, data_aprovacao, arquivo_nome, arquivo_extensao, arquivo_tamanho
                 FROM adms_documents
                 ORDER BY name_doc ASC';
 
@@ -430,6 +464,16 @@ class DocumentsRepository extends DbConnection
         return $valor === 'controlado' ? 'controlado' : 'nao_controlado';
     }
 
+    public static function normalizarUso(mixed $valor): string
+    {
+        return $valor === 'formulario' ? 'formulario' : 'posto';
+    }
+
+    public static function rotuloUso(mixed $valor): string
+    {
+        return self::normalizarUso($valor) === 'formulario' ? 'Formulário' : 'Posto';
+    }
+
     public static function rotuloClassificacao(mixed $valor): string
     {
         return self::normalizarClassificacao($valor) === 'controlado' ? 'Controlado' : 'Não controlado';
@@ -437,15 +481,26 @@ class DocumentsRepository extends DbConnection
 
     public function gravarArquivo(int $id, array $arquivo): bool
     {
+        $hash = null;
+        try {
+            $hash = DocumentoArquivoService::hashArquivo((string) $arquivo['arquivo_caminho']);
+        } catch (\RuntimeException) {
+            $hash = null;
+        }
         $stmt = $this->getConnection()->prepare(
             'UPDATE adms_documents
-             SET arquivo_nome = :nome, arquivo_extensao = :extensao, arquivo_tamanho = :tamanho, arquivo_caminho = :caminho, updated_at = :updated_at
+             SET arquivo_nome = :nome, arquivo_extensao = :extensao, arquivo_tamanho = :tamanho, arquivo_caminho = :caminho, arquivo_hash = :hash, updated_at = :updated_at
              WHERE id = :id'
         );
         $stmt->bindValue(':nome', $arquivo['arquivo_nome']);
         $stmt->bindValue(':extensao', $arquivo['arquivo_extensao']);
         $stmt->bindValue(':tamanho', (int) $arquivo['arquivo_tamanho'], PDO::PARAM_INT);
         $stmt->bindValue(':caminho', $arquivo['arquivo_caminho']);
+        if ($hash === null) {
+            $stmt->bindValue(':hash', null, PDO::PARAM_NULL);
+        } else {
+            $stmt->bindValue(':hash', $hash);
+        }
         $stmt->bindValue(':updated_at', date('Y-m-d H:i:s'));
         $stmt->bindValue(':id', $id, PDO::PARAM_INT);
 
@@ -470,5 +525,383 @@ class DocumentsRepository extends DbConnection
             return;
         }
         $stmt->bindValue($chave, $valor);
+    }
+
+    public static function rotuloCiclo(mixed $valor): string
+    {
+        return match ((string) $valor) {
+            'rascunho' => 'Rascunho',
+            'revisao' => 'Revisão',
+            'aprovacao' => 'Aprovação',
+            'obsoleto' => 'Obsoleto',
+            'novo' => 'Nova revisão',
+            default => 'Vigente',
+        };
+    }
+
+    public static function rotuloSituacao(array $documento): string
+    {
+        if (($documento['classificacao'] ?? '') === 'controlado') {
+            return self::rotuloCiclo($documento['ciclo'] ?? 'vigente');
+        }
+
+        return !empty($documento['active']) ? 'Ativa' : 'Inativa';
+    }
+
+    /** @return array<string, string> */
+    public static function destinos(string $ciclo): array
+    {
+        return match ($ciclo) {
+            'rascunho' => ['revisao' => 'Enviar para revisão'],
+            'revisao' => ['aprovacao' => 'Enviar para aprovação', 'rascunho' => 'Devolver ao rascunho'],
+            'aprovacao' => ['vigente' => 'Aprovar', 'revisao' => 'Devolver à revisão'],
+            'vigente' => ['obsoleto' => 'Tornar obsoleto'],
+            default => [],
+        };
+    }
+
+    public static function editavel(array $documento): bool
+    {
+        if (($documento['classificacao'] ?? '') !== 'controlado') {
+            return true;
+        }
+
+        $ciclo = (string) ($documento['ciclo'] ?? 'vigente');
+        if (in_array($ciclo, ['rascunho', 'revisao', 'aprovacao'], true)) {
+            return true;
+        }
+
+        return $ciclo === 'vigente' && (int) ($documento['ciclo_formal'] ?? 0) !== 1;
+    }
+
+    public static function podeApagar(array $documento): bool
+    {
+        if (($documento['classificacao'] ?? '') !== 'controlado') {
+            return true;
+        }
+
+        return (string) ($documento['ciclo'] ?? 'vigente') === 'rascunho';
+    }
+
+    public static function podeAbrirControlado(array $documento): bool
+    {
+        return ($documento['classificacao'] ?? '') === 'controlado'
+            && (string) ($documento['ciclo'] ?? 'vigente') === 'vigente';
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function transicoes(int $documentoId): array
+    {
+        $stmt = $this->getConnection()->prepare(
+            'SELECT de_ciclo, para_ciclo, assinatura, created_at
+             FROM adms_documento_ciclo
+             WHERE documento_id = :id
+             ORDER BY id DESC
+             LIMIT 8'
+        );
+        $stmt->bindValue(':id', $documentoId, PDO::PARAM_INT);
+        $stmt->execute();
+        $linhas = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        return is_array($linhas) ? $linhas : [];
+    }
+
+    public function transicionar(int $id, string $destino, int $usuarioId, string $senha): string
+    {
+        $conn = $this->getConnection();
+        $propria = !$conn->inTransaction();
+        try {
+            if ($propria) {
+                $conn->beginTransaction();
+            }
+            $documento = $this->bloquear($id);
+            if ($documento === null) {
+                throw new \RuntimeException('Documento não encontrado.');
+            }
+            if (($documento['classificacao'] ?? '') !== 'controlado') {
+                throw new \RuntimeException('Documento não controlado não usa este ciclo.');
+            }
+            $atual = (string) ($documento['ciclo'] ?? 'vigente');
+            if (!array_key_exists($destino, self::destinos($atual))) {
+                throw new \RuntimeException('Essa passagem não é permitida.');
+            }
+            if ($destino === 'vigente' && trim((string) ($documento['arquivo_caminho'] ?? '')) === '') {
+                throw new \RuntimeException('Envie o arquivo antes de aprovar.');
+            }
+            if ($destino === 'vigente' && $this->revisaoVigenteIgual($documento)) {
+                throw new \RuntimeException('A revisão vigente já usa este número. Altere a revisão antes de aprovar.');
+            }
+
+            $this->gravarCiclo($documento, $destino, $usuarioId, $senha);
+            if ($destino === 'vigente') {
+                $this->obsoletarAnteriores($documento, $usuarioId, $senha);
+                (new DocumentoLeituraRepository())->gerar((int) $documento['id']);
+            }
+            if ($propria && $conn->inTransaction()) {
+                $conn->commit();
+            }
+
+            return '';
+        } catch (\RuntimeException $e) {
+            if ($propria && $conn->inTransaction()) {
+                $conn->rollBack();
+            }
+
+            return $e->getMessage();
+        } catch (Exception $e) {
+            if ($propria && $conn->inTransaction()) {
+                $conn->rollBack();
+            }
+            GenerateLog::generateLog('error', 'Ciclo do documento não atualizado.', ['id' => $id, 'error' => $e->getMessage()]);
+
+            return 'Não foi possível mudar a situação.';
+        }
+    }
+
+    /** @return array{id: int, erro: string} */
+    public function novaRevisao(int $id, int $usuarioId, string $senha): array
+    {
+        $conn = $this->getConnection();
+        $propria = !$conn->inTransaction();
+        try {
+            if ($propria) {
+                $conn->beginTransaction();
+            }
+            $documento = $this->bloquear($id);
+            if ($documento === null || !self::podeAbrirControlado($documento)) {
+                throw new \RuntimeException('A nova revisão nasce a partir da revisão vigente.');
+            }
+            $stmt = $conn->prepare(
+                'INSERT INTO adms_documents (cod_doc, name_doc, version, active, classificacao, uso, ciclo, created_at)
+                 VALUES (:cod_doc, :name_doc, :version, 1, :classificacao, :uso, :ciclo, :created_at)'
+            );
+            $stmt->bindValue(':cod_doc', $documento['cod_doc']);
+            $stmt->bindValue(':name_doc', $documento['name_doc']);
+            $stmt->bindValue(':version', $documento['version']);
+            $stmt->bindValue(':classificacao', 'controlado');
+            $stmt->bindValue(':uso', self::normalizarUso($documento['uso'] ?? ''));
+            $stmt->bindValue(':ciclo', 'rascunho');
+            $stmt->bindValue(':created_at', date('Y-m-d H:i:s'));
+            $stmt->execute();
+            $novoId = (int) $conn->lastInsertId();
+            $this->copiarCargos($id, $novoId);
+            $assinado = ElectronicSignatureService::assinar(
+                $senha,
+                'elaborado',
+                'adms_documents',
+                $novoId,
+                (string) $documento['cod_doc'] . '|' . (string) $documento['version'] . '|novo|rascunho'
+            );
+            if (!$assinado['ok']) {
+                throw new \RuntimeException($assinado['mensagem']);
+            }
+            $this->registrarPassagem($novoId, '', 'rascunho', $usuarioId, $assinado['texto']);
+            LogAlteracaoService::registrarAlteracao(
+                'adms_documents',
+                $novoId,
+                $usuarioId,
+                'INSERT',
+                [],
+                [
+                    'cod_doc' => $documento['cod_doc'],
+                    'name_doc' => $documento['name_doc'],
+                    'version' => $documento['version'],
+                    'ciclo' => 'rascunho',
+                    'origem_id' => $id,
+                ]
+            );
+            if ($propria && $conn->inTransaction()) {
+                $conn->commit();
+            }
+
+            return ['id' => $novoId, 'erro' => ''];
+        } catch (\RuntimeException $e) {
+            if ($propria && $conn->inTransaction()) {
+                $conn->rollBack();
+            }
+
+            return ['id' => 0, 'erro' => $e->getMessage()];
+        } catch (Exception $e) {
+            if ($propria && $conn->inTransaction()) {
+                $conn->rollBack();
+            }
+            GenerateLog::generateLog('error', 'Nova revisão não aberta.', ['id' => $id, 'error' => $e->getMessage()]);
+
+            return ['id' => 0, 'erro' => 'Não foi possível abrir a nova revisão.'];
+        }
+    }
+
+    /** @return array<string, mixed>|null */
+    private function bloquear(int $id): ?array
+    {
+        $stmt = $this->getConnection()->prepare(
+            'SELECT id, cod_doc, name_doc, version, active, classificacao, uso, ciclo, data_revisao, data_aprovacao, arquivo_caminho
+             FROM adms_documents WHERE id = :id FOR UPDATE'
+        );
+        $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+        $stmt->execute();
+        $documento = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return is_array($documento) ? $documento : null;
+    }
+
+    /** @param array<string, mixed> $documento */
+    private function revisaoVigenteIgual(array $documento): bool
+    {
+        $stmt = $this->getConnection()->prepare(
+            "SELECT id FROM adms_documents
+             WHERE cod_doc = :cod AND ciclo = 'vigente' AND id <> :id AND version = :version
+             LIMIT 1"
+        );
+        $stmt->bindValue(':cod', $documento['cod_doc']);
+        $stmt->bindValue(':id', (int) $documento['id'], PDO::PARAM_INT);
+        $stmt->bindValue(':version', $documento['version']);
+        $stmt->execute();
+
+        return (bool) $stmt->fetchColumn();
+    }
+
+    /** @param array<string, mixed> $documento */
+    private function gravarCiclo(array $documento, string $destino, int $usuarioId, string $senha, string $complemento = ''): void
+    {
+        $atual = (string) ($documento['ciclo'] ?? 'vigente');
+        $conteudo = $this->conteudoDaPassagem($documento, $atual, $destino);
+        $assinado = ElectronicSignatureService::assinar(
+            $senha,
+            ElectronicSignatureService::significadoDaPassagem($atual, $destino),
+            'adms_documents',
+            (int) $documento['id'],
+            $conteudo,
+            $destino === 'vigente' ? $conteudo : null
+        );
+        if (!$assinado['ok']) {
+            throw new \RuntimeException($assinado['mensagem']);
+        }
+        $assinatura = $assinado['texto'];
+        if ($complemento !== '') {
+            $assinatura = mb_substr($assinatura . '; ' . $complemento, 0, 255);
+        }
+        $sql = 'UPDATE adms_documents SET ciclo = :ciclo, active = :active, ciclo_formal = :ciclo_formal, updated_at = :updated_at';
+        if ($destino === 'vigente') {
+            $sql .= ', data_aprovacao = :data_aprovacao';
+        }
+        if ($destino === 'revisao' && trim((string) ($documento['data_revisao'] ?? '')) === '') {
+            $sql .= ', data_revisao = :data_revisao';
+        }
+        $sql .= ' WHERE id = :id';
+        $stmt = $this->getConnection()->prepare($sql);
+        $stmt->bindValue(':ciclo', $destino);
+        $stmt->bindValue(':active', $destino === 'obsoleto' ? 0 : 1, PDO::PARAM_INT);
+        $stmt->bindValue(':ciclo_formal', in_array($destino, ['vigente', 'obsoleto'], true) ? 1 : 0, PDO::PARAM_INT);
+        $stmt->bindValue(':updated_at', date('Y-m-d H:i:s'));
+        if ($destino === 'vigente') {
+            $stmt->bindValue(':data_aprovacao', date('Y-m-d'));
+        }
+        if ($destino === 'revisao' && trim((string) ($documento['data_revisao'] ?? '')) === '') {
+            $stmt->bindValue(':data_revisao', date('Y-m-d'));
+        }
+        $stmt->bindValue(':id', (int) $documento['id'], PDO::PARAM_INT);
+        $stmt->execute();
+        $this->registrarPassagem((int) $documento['id'], $atual, $destino, $usuarioId, $assinatura);
+        $novo = $documento;
+        $novo['ciclo'] = $destino;
+        $novo['active'] = $destino === 'obsoleto' ? 0 : 1;
+        LogAlteracaoService::registrarAlteracao(
+            'adms_documents',
+            (int) $documento['id'],
+            $usuarioId,
+            'UPDATE',
+            $documento,
+            $novo
+        );
+    }
+
+    /** @param array<string, mixed> $documento */
+    private function obsoletarAnteriores(array $documento, int $usuarioId, string $senha): void
+    {
+        $stmt = $this->getConnection()->prepare(
+            "SELECT id, cod_doc, name_doc, version, active, classificacao, uso, ciclo, arquivo_caminho
+             FROM adms_documents
+             WHERE cod_doc = :cod AND ciclo = 'vigente' AND id <> :id
+             FOR UPDATE"
+        );
+        $stmt->bindValue(':cod', $documento['cod_doc']);
+        $stmt->bindValue(':id', (int) $documento['id'], PDO::PARAM_INT);
+        $stmt->execute();
+        $anteriores = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        if (!is_array($anteriores)) {
+            return;
+        }
+        $nota = 'substituída pela revisão ' . (string) $documento['version'];
+        foreach ($anteriores as $anterior) {
+            if (is_array($anterior)) {
+                $this->gravarCiclo($anterior, 'obsoleto', $usuarioId, $senha, $nota);
+            }
+        }
+    }
+
+    private function copiarCargos(int $origemId, int $destinoId): void
+    {
+        $stmt = $this->getConnection()->prepare(
+            'INSERT INTO adms_document_positions (mandatory, adms_document_id, adms_position_id, created_at)
+             SELECT mandatory, :destino, adms_position_id, :criado
+             FROM adms_document_positions
+             WHERE adms_document_id = :origem'
+        );
+        $stmt->bindValue(':destino', $destinoId, PDO::PARAM_INT);
+        $stmt->bindValue(':criado', date('Y-m-d H:i:s'));
+        $stmt->bindValue(':origem', $origemId, PDO::PARAM_INT);
+        $stmt->execute();
+    }
+
+    /** @param array<string, mixed> $documento */
+    private function conteudoDaPassagem(array $documento, string $de, string $para): string
+    {
+        $caminho = (string) ($documento['arquivo_caminho'] ?? '');
+        $hashArquivo = '';
+        if ($caminho !== '') {
+            try {
+                $hashArquivo = DocumentoArquivoService::hashArquivo($caminho);
+            } catch (\RuntimeException $e) {
+                if ($para === 'vigente') {
+                    throw $e;
+                }
+            }
+        } elseif ($para === 'vigente') {
+            throw new \RuntimeException('Envie o arquivo antes de aprovar.');
+        }
+        if ($para === 'vigente') {
+            $this->guardarHash((int) $documento['id'], $hashArquivo);
+
+            return $hashArquivo;
+        }
+
+        return (string) ($documento['cod_doc'] ?? '') . '|' . (string) ($documento['version'] ?? '')
+            . '|' . $de . '|' . $para . '|' . $hashArquivo;
+    }
+
+    private function guardarHash(int $id, string $hash): void
+    {
+        $stmt = $this->getConnection()->prepare(
+            'UPDATE adms_documents SET arquivo_hash = :hash WHERE id = :id'
+        );
+        $stmt->bindValue(':hash', $hash);
+        $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+        $stmt->execute();
+    }
+
+    private function registrarPassagem(int $documentoId, string $de, string $para, int $usuarioId, string $assinatura): void
+    {
+        $stmt = $this->getConnection()->prepare(
+            'INSERT INTO adms_documento_ciclo (documento_id, de_ciclo, para_ciclo, usuario_id, assinatura, created_at)
+             VALUES (:documento_id, :de_ciclo, :para_ciclo, :usuario_id, :assinatura, :created_at)'
+        );
+        $stmt->bindValue(':documento_id', $documentoId, PDO::PARAM_INT);
+        $stmt->bindValue(':de_ciclo', $de === '' ? 'novo' : $de);
+        $stmt->bindValue(':para_ciclo', $para);
+        $stmt->bindValue(':usuario_id', $usuarioId, PDO::PARAM_INT);
+        $stmt->bindValue(':assinatura', mb_substr($assinatura, 0, 255));
+        $stmt->bindValue(':created_at', date('Y-m-d H:i:s'));
+        $stmt->execute();
     }
 }
