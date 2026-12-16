@@ -1,0 +1,31 @@
+<h1>Editar tarefa</h1>
+
+<h2>Função no sistema</h2>
+<p>Altera a tarefa, o checklist, a dependência de outra tarefa da mesma etapa e os comentários. Menções geram aviso interno.</p>
+
+<p><strong>Quem acessa:</strong> quem tem <em>UpdateTask</em> e pode ver a tarefa: mesmo setor, responsável, autor, dono do projeto, titular da etapa, ou a permissão <em>ViewAllDepartmentWork</em>.</p>
+
+<h2>Fluxo principal</h2>
+<ol>
+    <li>Abra a tarefa pela lista, pelo quadro ou pela ficha do projeto.</li>
+    <li>Ajuste título, responsável, prazo, status e vínculo com projeto ou etapa.</li>
+    <li>No checklist, marque o que já foi feito ou inclua um item e salve.</li>
+    <li>Se a tarefa depende de outra da mesma etapa, escolha em <strong>Depende de</strong>. Ela só vai para Em andamento ou Concluída depois que a predecessora estiver concluída.</li>
+    <li>Comente e, se precisar, mencione alguém com @Nome ou pelo campo Mencionar.</li>
+</ol>
+
+<h2>Campos e parâmetros</h2>
+<div class="help-field"><strong>Depende de</strong> Outra tarefa da mesma etapa. Sem etapa, só outra tarefa do mesmo setor e do mesmo vínculo de projeto.</div>
+<div class="help-field"><strong>Status</strong> A fazer, em andamento, bloqueada, concluída ou cancelada. Concluída e cancelada saem da conta de atividades em aberto do projeto.</div>
+<div class="help-field"><strong>Checklist</strong> Itens da própria tarefa. Não substituem a tarefa.</div>
+<div class="help-field"><strong>Comentário</strong> Fica na tarefa. Se ela tem projeto, o comentário também guarda esse vínculo.</div>
+
+<h2>Problemas comuns</h2>
+<dl>
+    <dt>Não consigo colocar em andamento</dt>
+    <dd>A tarefa predecessora ainda não está concluída. Conclua a anterior ou retire a dependência.</dd>
+    <dt>A dependência que eu quero não está na lista</dt>
+    <dd>Só entram tarefas da mesma etapa. Salve a etapa correta e abra a tarefa de novo.</dd>
+    <dt>Tarefa não encontrada ou fora do seu setor</dt>
+    <dd>Você não é do departamento da tarefa, nem responsável, autor, dono do projeto ou titular da etapa.</dd>
+</dl>

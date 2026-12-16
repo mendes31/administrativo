@@ -33,6 +33,19 @@ class ProjProjectsRepository extends DbConnection
             $where[] = 'p.active = :active';
             $params[':active'] = (int)$filters['active'];
         }
+        if (!empty($filters['department_id'])) {
+            $where[] = 'u.user_department_id = :department_id';
+            $params[':department_id'] = (int)$filters['department_id'];
+        }
+        if (!empty($filters['overdue'])) {
+            $where[] = "EXISTS (
+                SELECT 1 FROM proj_tasks t
+                WHERE t.project_id = p.id
+                  AND t.status NOT IN ('CONCLUIDA','CANCELADA')
+                  AND t.due_date IS NOT NULL
+                  AND t.due_date < CURDATE()
+            )";
+        }
 
         $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
 
@@ -49,9 +62,18 @@ class ProjProjectsRepository extends DbConnection
                     p.pn_code,
                     p.pn_name,
                     p.active,
-                    u.name AS owner_name
+                    u.name AS owner_name,
+                    dep.name AS owner_department_name,
+                    (
+                        SELECT COUNT(*) FROM proj_tasks t
+                        WHERE t.project_id = p.id
+                          AND t.status NOT IN ('CONCLUIDA','CANCELADA')
+                          AND t.due_date IS NOT NULL
+                          AND t.due_date < CURDATE()
+                    ) AS overdue_tasks
                 FROM proj_projects p
                 LEFT JOIN adms_users u ON u.id = p.owner_user_id
+                LEFT JOIN adms_departments dep ON dep.id = u.user_department_id
                 {$whereSql}
                 ORDER BY p.created_at DESC
                 LIMIT :limit OFFSET :offset";
@@ -78,24 +100,40 @@ class ProjProjectsRepository extends DbConnection
         $params = [];
 
         if (!empty($filters['name'])) {
-            $where[] = 'name LIKE :name';
+            $where[] = 'p.name LIKE :name';
             $params[':name'] = '%' . $filters['name'] . '%';
         }
         if (!empty($filters['type'])) {
-            $where[] = 'type = :type';
+            $where[] = 'p.type = :type';
             $params[':type'] = $filters['type'];
         }
         if ($filters['status'] !== '' && $filters['status'] !== null) {
-            $where[] = 'status = :status';
+            $where[] = 'p.status = :status';
             $params[':status'] = $filters['status'];
         }
         if ($filters['active'] !== '' && $filters['active'] !== null) {
-            $where[] = 'active = :active';
+            $where[] = 'p.active = :active';
             $params[':active'] = (int)$filters['active'];
+        }
+        if (!empty($filters['department_id'])) {
+            $where[] = 'u.user_department_id = :department_id';
+            $params[':department_id'] = (int)$filters['department_id'];
+        }
+        if (!empty($filters['overdue'])) {
+            $where[] = "EXISTS (
+                SELECT 1 FROM proj_tasks t
+                WHERE t.project_id = p.id
+                  AND t.status NOT IN ('CONCLUIDA','CANCELADA')
+                  AND t.due_date IS NOT NULL
+                  AND t.due_date < CURDATE()
+            )";
         }
 
         $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
-        $sql = "SELECT COUNT(*) AS total FROM proj_projects {$whereSql}";
+        $sql = "SELECT COUNT(*) AS total
+                FROM proj_projects p
+                LEFT JOIN adms_users u ON u.id = p.owner_user_id
+                {$whereSql}";
 
         $stmt = $this->getConnection()->prepare($sql);
         foreach ($params as $key => $value) {
@@ -256,6 +294,88 @@ class ProjProjectsRepository extends DbConnection
             GenerateLog::generateLog('error', 'Falha ao apagar projeto', ['id' => $id, 'error' => $e->getMessage()]);
             return false;
         }
+    }
+
+    /**
+     * @return list<array{id: int|string, name: string}>
+     */
+    public function getAllForSelect(): array
+    {
+        $stmt = $this->getConnection()->query(
+            'SELECT id, name FROM proj_projects WHERE active = 1 ORDER BY name ASC'
+        );
+
+        return $stmt ? ($stmt->fetchAll(PDO::FETCH_ASSOC) ?: []) : [];
+    }
+
+    /**
+     * Recalcula atividades em aberto e percentual.
+     * Com tarefas, usa as tarefas (canceladas fora da conta).
+     * Sem tarefas, usa o campo completed das etapas.
+     */
+    public function refreshProgress(int $projectId): void
+    {
+        if ($projectId <= 0) {
+            return;
+        }
+
+        $conn = $this->getConnection();
+        $stmt = $conn->prepare(
+            "SELECT
+                COUNT(*) AS total,
+                SUM(CASE WHEN status <> 'CANCELADA' THEN 1 ELSE 0 END) AS countable,
+                SUM(CASE WHEN status = 'CONCLUIDA' THEN 1 ELSE 0 END) AS done,
+                SUM(CASE WHEN status NOT IN ('CONCLUIDA','CANCELADA') THEN 1 ELSE 0 END) AS open_count
+             FROM proj_tasks
+             WHERE project_id = :id"
+        );
+        $stmt->bindValue(':id', $projectId, PDO::PARAM_INT);
+        $stmt->execute();
+        $row = $stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+        $total = (int) ($row['total'] ?? 0);
+
+        if ($total > 0) {
+            $countable = (int) ($row['countable'] ?? 0);
+            $done = (int) ($row['done'] ?? 0);
+            $open = (int) ($row['open_count'] ?? 0);
+            $percent = $countable > 0 ? round($done / $countable * 100, 2) : 0.0;
+            $this->writeProgress($projectId, $open, $percent);
+
+            return;
+        }
+
+        $stages = $conn->prepare(
+            'SELECT COUNT(*) AS total,
+                    SUM(CASE WHEN completed = 1 THEN 1 ELSE 0 END) AS done
+             FROM proj_project_stages
+             WHERE project_id = :id'
+        );
+        $stages->bindValue(':id', $projectId, PDO::PARAM_INT);
+        $stages->execute();
+        $stageRow = $stages->fetch(PDO::FETCH_ASSOC) ?: [];
+        $stageTotal = (int) ($stageRow['total'] ?? 0);
+        if ($stageTotal <= 0) {
+            return;
+        }
+        $stageDone = (int) ($stageRow['done'] ?? 0);
+        $percent = round($stageDone / $stageTotal * 100, 2);
+        $this->writeProgress($projectId, $stageTotal - $stageDone, $percent);
+    }
+
+    private function writeProgress(int $projectId, int $open, float $percent): void
+    {
+        $stmt = $this->getConnection()->prepare(
+            'UPDATE proj_projects
+                SET open_activities = :open_activities,
+                    percent_complete = :percent_complete,
+                    updated_at = :updated_at
+              WHERE id = :id'
+        );
+        $stmt->bindValue(':open_activities', max(0, $open), PDO::PARAM_INT);
+        $stmt->bindValue(':percent_complete', $percent);
+        $stmt->bindValue(':updated_at', date('Y-m-d H:i:s'));
+        $stmt->bindValue(':id', $projectId, PDO::PARAM_INT);
+        $stmt->execute();
     }
 }
 

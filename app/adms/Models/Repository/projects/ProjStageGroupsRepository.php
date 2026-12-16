@@ -366,6 +366,91 @@ class ProjStageGroupsRepository extends DbConnection
     /**
      * @return list<array<string, mixed>>
      */
+    public function getTaskTemplates(int $groupId): array
+    {
+        if ($groupId <= 0) {
+            return [];
+        }
+        $sql = 'SELECT t.id, t.stage_group_id, t.stage_id, t.title, t.priority, t.sequence, s.name AS stage_name
+                FROM proj_stage_group_task_templates t
+                INNER JOIN proj_stages s ON s.id = t.stage_id
+                WHERE t.stage_group_id = :group_id
+                ORDER BY t.sequence ASC, t.id ASC';
+        $stmt = $this->getConnection()->prepare($sql);
+        $stmt->bindValue(':group_id', $groupId, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    /**
+     * @param list<array{stage_id: int, title: string, priority?: string, sequence?: int}> $lines
+     * @param list<int> $allowedStageIds etapas que permanecem no grupo
+     */
+    public function replaceTaskTemplates(int $groupId, array $lines, array $allowedStageIds): bool
+    {
+        if ($groupId <= 0) {
+            return false;
+        }
+        $allowed = array_fill_keys(array_map('intval', $allowedStageIds), true);
+        $conn = $this->getConnection();
+        try {
+            $conn->beginTransaction();
+            $del = $conn->prepare('DELETE FROM proj_stage_group_task_templates WHERE stage_group_id = :group_id');
+            $del->bindValue(':group_id', $groupId, PDO::PARAM_INT);
+            $del->execute();
+
+            $ins = $conn->prepare(
+                'INSERT INTO proj_stage_group_task_templates
+                    (stage_group_id, stage_id, title, priority, sequence, created_at)
+                 VALUES (:group_id, :stage_id, :title, :priority, :sequence, :created_at)'
+            );
+            $seq = 1;
+            foreach ($lines as $line) {
+                $stageId = (int) ($line['stage_id'] ?? 0);
+                $title = trim((string) ($line['title'] ?? ''));
+                if ($stageId <= 0 || $title === '' || !isset($allowed[$stageId])) {
+                    continue;
+                }
+                if (mb_strlen($title) > 255) {
+                    $title = mb_substr($title, 0, 255);
+                }
+                $priority = strtoupper((string) ($line['priority'] ?? 'MEDIA'));
+                if (!in_array($priority, ['BAIXA', 'MEDIA', 'ALTA', 'URGENTE'], true)) {
+                    $priority = 'MEDIA';
+                }
+                $sequence = (int) ($line['sequence'] ?? $seq);
+                if ($sequence <= 0) {
+                    $sequence = $seq;
+                }
+                $ins->bindValue(':group_id', $groupId, PDO::PARAM_INT);
+                $ins->bindValue(':stage_id', $stageId, PDO::PARAM_INT);
+                $ins->bindValue(':title', $title);
+                $ins->bindValue(':priority', $priority);
+                $ins->bindValue(':sequence', $sequence, PDO::PARAM_INT);
+                $ins->bindValue(':created_at', date('Y-m-d H:i:s'));
+                $ins->execute();
+                $seq++;
+            }
+            $conn->commit();
+
+            return true;
+        } catch (Exception $e) {
+            if ($conn->inTransaction()) {
+                $conn->rollBack();
+            }
+            GenerateLog::generateLog('error', 'Falha ao salvar tarefas padrão do grupo', [
+                'group_id' => $groupId,
+                'error' => $e->getMessage(),
+            ]);
+
+            return false;
+        }
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
     private function fetchGroupItemsRaw(int $groupId): array
     {
         $stmt = $this->getConnection()->prepare(

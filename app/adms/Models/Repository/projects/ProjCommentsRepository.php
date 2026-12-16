@@ -17,7 +17,7 @@ class ProjCommentsRepository extends DbConnection
      */
     public function listByProject(int $projectId, ?int $projProjectStageId = null): array
     {
-        $sql = 'SELECT c.id, c.project_id, c.proj_project_stage_id, c.user_id, c.body, c.created_at,
+        $sql = 'SELECT c.id, c.project_id, c.proj_project_stage_id, c.proj_task_id, c.user_id, c.body, c.created_at,
                        u.name AS user_name,
                        s.name AS stage_name
                 FROM proj_comments c
@@ -110,6 +110,81 @@ class ProjCommentsRepository extends DbConnection
         }
 
         return $commentId;
+    }
+
+    /**
+     * Comentário ligado a uma tarefa. project_id acompanha a tarefa quando ela tem projeto.
+     *
+     * @param int[] $mentionedUserIds
+     */
+    public function createForTask(?int $projectId, ?int $projProjectStageId, int $taskId, int $userId, string $body, array $mentionedUserIds = [])
+    {
+        $sql = 'INSERT INTO proj_comments (project_id, proj_project_stage_id, proj_task_id, user_id, body, created_at)
+                VALUES (:project_id, :stage_id, :task_id, :user_id, :body, NOW())';
+        $stmt = $this->getConnection()->prepare($sql);
+        $stmt->bindValue(':project_id', $projectId, $projectId === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+        $stmt->bindValue(':stage_id', $projProjectStageId, $projProjectStageId === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+        $stmt->bindValue(':task_id', $taskId, PDO::PARAM_INT);
+        $stmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
+        $stmt->bindValue(':body', $body, PDO::PARAM_STR);
+        if (!$stmt->execute()) {
+            return false;
+        }
+        $commentId = (int) $this->getConnection()->lastInsertId();
+
+        $mentionedUserIds = array_unique(array_filter(array_map('intval', $mentionedUserIds)));
+        foreach ($mentionedUserIds as $mentionedId) {
+            if ($mentionedId === $userId) {
+                continue;
+            }
+            $stmtM = $this->getConnection()->prepare('INSERT INTO proj_comment_mentions (comment_id, user_id, created_at) VALUES (:comment_id, :user_id, NOW())');
+            $stmtM->bindValue(':comment_id', $commentId, PDO::PARAM_INT);
+            $stmtM->bindValue(':user_id', $mentionedId, PDO::PARAM_INT);
+            $stmtM->execute();
+        }
+
+        if ($commentId > 0) {
+            $row = $this->getCommentRowById($commentId);
+            if (is_array($row)) {
+                $usuarioId = (int) ($_SESSION['user_id'] ?? ($userId ?: 1));
+                LogAlteracaoService::registrarAlteracao(
+                    'proj_comments',
+                    $commentId,
+                    $usuarioId,
+                    'INSERT',
+                    [],
+                    $row
+                );
+            }
+        }
+
+        return $commentId;
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function listByTask(int $taskId): array
+    {
+        if ($taskId <= 0) {
+            return [];
+        }
+        $sql = 'SELECT c.id, c.project_id, c.proj_project_stage_id, c.proj_task_id, c.user_id, c.body, c.created_at,
+                       u.name AS user_name
+                FROM proj_comments c
+                INNER JOIN adms_users u ON u.id = c.user_id
+                WHERE c.proj_task_id = :task_id
+                ORDER BY c.created_at ASC';
+        $stmt = $this->getConnection()->prepare($sql);
+        $stmt->bindValue(':task_id', $taskId, PDO::PARAM_INT);
+        $stmt->execute();
+        $comments = $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        foreach ($comments as &$c) {
+            $c['mentions'] = $this->getMentionsForComment((int) $c['id']);
+        }
+        unset($c);
+
+        return $comments;
     }
 
     public function getProjectIdForComment(int $commentId): ?int

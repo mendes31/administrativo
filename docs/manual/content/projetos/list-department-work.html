@@ -1,0 +1,37 @@
+<h1>Trabalho do setor</h1>
+
+<h2>Função no sistema</h2>
+<p>Quadro do setor, no formato de um board: as tarefas ficam em grupos coloridos por status, com pessoa, data, prioridade e projeto na mesma linha. Rotina sem projeto e tarefa de projeto aparecem juntas. Quem tem <em>ViewAllDepartmentWork</em> troca o setor ou vê todos.</p>
+
+<p><strong>Quem acessa:</strong> usuários com <em>ListDepartmentWork</em>. A visão de todos os setores exige <em>ViewAllDepartmentWork</em>.</p>
+
+<h2>O que significam os termos</h2>
+<div class="help-field"><strong>Tarefa</strong> Unidade de trabalho, com responsável, prazo, prioridade e status. Pode existir sem projeto.</div>
+<div class="help-field"><strong>Setor</strong> Departamento do cadastro de usuários (<em>adms_departments</em>). Sem a permissão de ver todos, o filtro fica no seu departamento.</div>
+
+<h2>Fluxo principal</h2>
+<ol>
+    <li>Abra <strong>Gestão de Projetos → Trabalho do setor</strong>. O nome do quadro é o do seu departamento.</li>
+    <li>Troque a visão em <strong>Tabela</strong>, <strong>Kanban</strong>, <strong>Painel</strong> ou <strong>Meu trabalho</strong>.</li>
+    <li>No grupo, mude o status pelo selo colorido. A tarefa muda de grupo ao recarregar.</li>
+    <li>Use <strong>+ Adicionar tarefa</strong> no fim do grupo para criar um item já naquele status, no seu nome.</li>
+    <li>Clique no nome da tarefa para abrir a ficha (prazo, checklist, dependência e comentários).</li>
+</ol>
+
+<h2>Campos e parâmetros</h2>
+<div class="help-field"><strong>Setor</strong> Só aparece para quem tem <em>ViewAllDepartmentWork</em>. O padrão é o seu departamento.</div>
+<div class="help-field"><strong>Projeto</strong> Opcional. Tarefas sem projeto continuam na lista do setor.</div>
+<div class="help-field"><strong>Atraso</strong> Tarefa em aberto cujo prazo já passou.</div>
+<div class="help-field"><strong>Grupo</strong> Reúne as tarefas de um status. A cor é a do selo: cinza a fazer, laranja em andamento, vermelho bloqueada, verde concluída.</div>
+<div class="help-field"><strong>Pessoa</strong> Iniciais de quem é o responsável.</div>
+<div class="help-field"><strong>+ Adicionar tarefa</strong> Cria a tarefa no grupo em que você digitou, atribuída a você. Exige <em>CreateTask</em>.</div>
+
+<h2>Problemas comuns</h2>
+<dl>
+    <dt>A lista está vazia e aparece aviso de departamento</dt>
+    <dd>Seu usuário não tem departamento no cadastro. Sem isso o sistema não sabe qual setor mostrar.</dd>
+    <dt>Não consigo ver o setor de outro colega</dt>
+    <dd>Peça a permissão <em>ViewAllDepartmentWork</em>. Sem ela, a consulta fica no seu departamento.</dd>
+    <dt>A tarefa sumiu depois que troquei o responsável</dt>
+    <dd>O setor da tarefa acompanha o departamento do responsável, salvo se quem tem visão geral escolher outro setor no formulário.</dd>
+</dl>

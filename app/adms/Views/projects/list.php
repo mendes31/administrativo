@@ -36,6 +36,8 @@ use App\adms\Helpers\CSRFHelper;
             $currentType = $filters['type'] ?? '';
             $currentStatus = $filters['status'] ?? '';
             $currentActive = $filters['active'] ?? '';
+            $currentDepartment = (string) ($filters['department_id'] ?? '');
+            $currentOverdue = (string) ($filters['overdue'] ?? '');
             ?>
 
             <form method="GET" class="row g-2 mb-3 align-items-end">
@@ -70,6 +72,22 @@ use App\adms\Helpers\CSRFHelper;
                             echo "<option value=\"{$value}\" {$sel}>".htmlspecialchars($label)."</option>";
                         }
                         ?>
+                    </select>
+                </div>
+                <div class="col-md-3 mb-2">
+                    <label for="department_id" class="form-label mb-1">Setor do responsável</label>
+                    <select name="department_id" id="department_id" class="form-select form-select-sm">
+                        <option value="">Todos</option>
+                        <?php foreach ($this->data['listDepartments'] ?? [] as $dep): ?>
+                            <option value="<?= (int) $dep['id'] ?>" <?= $currentDepartment === (string) $dep['id'] ? 'selected' : '' ?>><?= htmlspecialchars($dep['name']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="col-md-2 mb-2">
+                    <label for="overdue" class="form-label mb-1">Prazo das tarefas</label>
+                    <select name="overdue" id="overdue" class="form-select form-select-sm">
+                        <option value="">Todos</option>
+                        <option value="1" <?= $currentOverdue === '1' ? 'selected' : '' ?>>Com tarefa atrasada</option>
                     </select>
                 </div>
                 <div class="col-md-2 mb-2">
@@ -133,9 +151,24 @@ use App\adms\Helpers\CSRFHelper;
                                     </td>
                                     <td><?= $project['type'] === 'EXTERNAL' ? 'Externo' : 'Interno'; ?></td>
                                     <td><?= htmlspecialchars($project['pn_name'] ?: $project['pn_code'] ?: '-'); ?></td>
-                                    <td><?= htmlspecialchars($project['owner_name'] ?? '-'); ?></td>
-                                    <td><?= number_format((float)($project['percent_complete'] ?? 0), 2, ',', '.'); ?>%</td>
-                                    <td><?= htmlspecialchars($project['status']); ?></td>
+                                    <td>
+                                        <?= htmlspecialchars($project['owner_name'] ?? '-'); ?>
+                                        <?php if (!empty($project['owner_department_name'])): ?>
+                                            <br><small class="text-muted"><?= htmlspecialchars($project['owner_department_name']); ?></small>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <?= number_format((float)($project['percent_complete'] ?? 0), 2, ',', '.'); ?>%
+                                        <?php if ((int) ($project['open_activities'] ?? 0) > 0): ?>
+                                            <br><small class="text-muted"><?= (int) $project['open_activities']; ?> em aberto</small>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td>
+                                        <?= htmlspecialchars($project['status']); ?>
+                                        <?php if ((int) ($project['overdue_tasks'] ?? 0) > 0): ?>
+                                            <span class="badge text-bg-danger">Atraso</span>
+                                        <?php endif; ?>
+                                    </td>
                                     <td class="text-center">
                                         <div class="btn-group btn-group-sm" role="group">
                                             <?php if (in_array('UpdateProject', $this->data['buttonPermission'] ?? [])) : ?>

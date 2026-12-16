@@ -1,0 +1,32 @@
+<h1>Cadastrar tarefa</h1>
+
+<h2>Função no sistema</h2>
+<p>Registra uma tarefa de trabalho. O projeto e a etapa são opcionais: o mesmo cadastro serve para a rotina do setor e para o acompanhamento de um projeto.</p>
+
+<p><strong>Quem acessa:</strong> usuários com <em>CreateTask</em>.</p>
+
+<h2>Fluxo principal</h2>
+<ol>
+    <li>Em Minhas atividades, Trabalho do setor ou na aba Etapas do projeto, clique em <strong>Nova tarefa</strong> ou <strong>Incluir tarefa</strong>.</li>
+    <li>Informe título e responsável.</li>
+    <li>Se a tarefa fizer parte de um projeto, escolha o projeto e, se quiser, a etapa. Trocar o projeto recarrega as etapas.</li>
+    <li>Defina prioridade, status, prazo e, se precisar, um checklist com um item por linha.</li>
+    <li>Salve. O responsável recebe um aviso interno, exceto quando você atribui a tarefa a si mesmo.</li>
+</ol>
+
+<h2>Campos e parâmetros</h2>
+<div class="help-field"><strong>Responsável</strong> Pessoa que executa. O setor da tarefa passa a ser o departamento dela.</div>
+<div class="help-field"><strong>Setor</strong> Só quem tem <em>ViewAllDepartmentWork</em> pode forçar outro departamento. Em branco, vale o departamento do responsável.</div>
+<div class="help-field"><strong>Projeto e etapa</strong> Opcionais. A etapa tem de pertencer ao projeto escolhido.</div>
+<div class="help-field"><strong>Checklist</strong> Uma linha vira um item. A marcação de concluído fica na edição da tarefa.</div>
+<div class="help-field"><strong>Percentual do projeto</strong> Se a tarefa tem projeto, atividades em aberto e percentual do projeto são recalculados ao salvar.</div>
+
+<h2>Problemas comuns</h2>
+<dl>
+    <dt>Mensagem pedindo o setor do responsável</dt>
+    <dd>O responsável não tem departamento e o seu usuário também não. Ajuste o cadastro antes de salvar.</dd>
+    <dt>A etapa não aparece</dt>
+    <dd>Selecione o projeto primeiro. A lista de etapas é a daquele projeto.</dd>
+    <dt>Voltei para o projeto sem a tarefa</dt>
+    <dd>O título ou o responsável ficou em branco e o salvamento não foi concluído. Confira o aviso no topo da tela.</dd>
+</dl>

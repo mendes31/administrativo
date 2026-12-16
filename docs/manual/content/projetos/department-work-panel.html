@@ -1,0 +1,29 @@
+<h1>Painel do setor</h1>
+
+<h2>Função no sistema</h2>
+<p>Resume o trabalho do departamento: quantidade por status, tarefas atrasadas e quantas atividades em aberto cada responsável tem.</p>
+
+<p><strong>Quem acessa:</strong> usuários com <em>DepartmentWorkPanel</em>. A troca de setor usa a mesma permissão <em>ViewAllDepartmentWork</em> das outras telas de trabalho.</p>
+
+<h2>Fluxo principal</h2>
+<ol>
+    <li>Abra <strong>Gestão de Projetos → Painel do setor</strong>.</li>
+    <li>Leia os cartões de status.</li>
+    <li>Na lista de atrasadas, abra a tarefa pelo título.</li>
+    <li>Use a tabela de responsáveis para ver quem está com mais itens em aberto.</li>
+</ol>
+
+<h2>Campos e parâmetros</h2>
+<div class="help-field"><strong>Cartões de status</strong> Contagem de tarefas do recorte, inclusive concluídas e canceladas.</div>
+<div class="help-field"><strong>Atrasadas</strong> Em aberto, com prazo anterior a hoje. Mostra até 20, da mais antiga para a mais nova.</div>
+<div class="help-field"><strong>Em aberto por responsável</strong> Não inclui concluída nem cancelada. Tarefa sem responsável entra como “Sem responsável”.</div>
+
+<h2>Problemas comuns</h2>
+<dl>
+    <dt>Os números não batem com a minha lista pessoal</dt>
+    <dd>O painel é do setor. Minhas atividades mostra só o que está no seu nome, em qualquer departamento.</dd>
+    <dt>Não consigo mudar o setor</dt>
+    <dd>Sem <em>ViewAllDepartmentWork</em> o painel fica no seu departamento.</dd>
+    <dt>Aviso de departamento ausente</dt>
+    <dd>O usuário logado não tem departamento cadastrado.</dd>
+</dl>

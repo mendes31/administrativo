@@ -1093,6 +1093,16 @@
                             "type": "topic",
                             "topic_id": "view-document",
                             "title": "Pagina para visualizar o cadastro do documento"
+                        },
+                        {
+                            "type": "topic",
+                            "topic_id": "documento-consulta",
+                            "title": "Consulta de documento no navegador"
+                        },
+                        {
+                            "type": "topic",
+                            "topic_id": "painel-copias",
+                            "title": "Painel de cópias controladas"
                         }
                     ]
                 }
@@ -1485,6 +1495,42 @@
             "id": "gestao_projetos",
             "title": "Gestão de Projetos",
             "children": [
+                {
+                    "type": "group",
+                    "label": "Trabalho do setor",
+                    "children": [
+                        {
+                            "type": "topic",
+                            "topic_id": "list-my-tasks",
+                            "title": "Minhas atividades"
+                        },
+                        {
+                            "type": "topic",
+                            "topic_id": "list-department-work",
+                            "title": "Trabalho do setor"
+                        },
+                        {
+                            "type": "topic",
+                            "topic_id": "create-task",
+                            "title": "Cadastrar tarefa"
+                        },
+                        {
+                            "type": "topic",
+                            "topic_id": "update-task",
+                            "title": "Editar tarefa"
+                        },
+                        {
+                            "type": "topic",
+                            "topic_id": "kanban-department-work",
+                            "title": "Quadro do setor"
+                        },
+                        {
+                            "type": "topic",
+                            "topic_id": "department-work-panel",
+                            "title": "Painel do setor"
+                        }
+                    ]
+                },
                 {
                     "type": "group",
                     "label": "Etapas",

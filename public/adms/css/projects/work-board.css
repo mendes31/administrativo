@@ -1,0 +1,155 @@
+.monday-board {
+    background: #fff;
+    border: 1px solid #e6e9ef;
+    border-radius: 8px;
+}
+
+.monday-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
+}
+
+.monday-views {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.monday-view {
+    border: 0;
+    background: transparent;
+    color: #323338;
+    text-decoration: none;
+    padding: 0.35rem 0.7rem;
+    border-radius: 4px;
+    font-size: 0.9rem;
+}
+
+.monday-view.is-active {
+    background: #e5f4ff;
+    color: #0073ea;
+    font-weight: 600;
+}
+
+.monday-view-add {
+    background: #0073ea;
+    color: #fff;
+}
+
+.monday-view-add:hover {
+    color: #fff;
+}
+
+.monday-group {
+    margin-bottom: 1.25rem;
+}
+
+.monday-group-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 700;
+    margin-bottom: 0.35rem;
+}
+
+.monday-group-bar {
+    width: 6px;
+    height: 1.4rem;
+    border-radius: 4px;
+}
+
+.monday-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.monday-table th {
+    text-align: left;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: #676879;
+    padding: 0.35rem 0.5rem;
+    border-bottom: 1px solid #e6e9ef;
+}
+
+.monday-table td {
+    padding: 0.35rem 0.5rem;
+    border-bottom: 1px solid #f0f1f5;
+    vertical-align: middle;
+}
+
+.monday-item-name {
+    font-weight: 500;
+    color: #323338;
+    text-decoration: none;
+}
+
+.monday-status {
+    appearance: none;
+    border: 0;
+    color: #fff;
+    font-weight: 600;
+    font-size: 0.8rem;
+    border-radius: 4px;
+    padding: 0.35rem 0.4rem;
+    width: 9.5rem;
+    text-align: center;
+    cursor: pointer;
+}
+
+.monday-status option {
+    color: #323338;
+    background: #fff;
+}
+
+.monday-person {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.7rem;
+    height: 1.7rem;
+    padding: 0 0.35rem;
+    border-radius: 999px;
+    background: #a25ddc;
+    color: #fff;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.monday-date.is-late {
+    color: #df2f4a;
+    font-weight: 600;
+}
+
+.monday-priority {
+    font-size: 0.75rem;
+    color: #676879;
+}
+
+.monday-add input {
+    border: 0;
+    width: 100%;
+    padding: 0.45rem 0.5rem;
+    outline: none;
+}
+
+.monday-add input::placeholder {
+    color: #676879;
+}
+
+.monday-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+}
+
+.monday-filters .form-select,
+.monday-filters .form-control {
+    width: auto;
+    min-width: 8rem;
+}

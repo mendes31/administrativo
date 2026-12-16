@@ -77,6 +77,13 @@ class ProjProjectStagesRepository extends DbConnection
             $stagesBefore = $this->fetchProjectStagesRaw($projectId);
             $conn->beginTransaction();
 
+            $taskLinks = [];
+            try {
+                $taskLinks = (new ProjTasksRepository())->snapshotCatalogLinks($conn, $projectId);
+            } catch (Exception $snapshotError) {
+                $taskLinks = [];
+            }
+
             // Apagar etapas atuais
             $stmtDelete = $conn->prepare('DELETE FROM proj_project_stages WHERE project_id = :project_id');
             $stmtDelete->bindValue(':project_id', $projectId, PDO::PARAM_INT);
@@ -167,6 +174,10 @@ class ProjProjectStagesRepository extends DbConnection
                         $stmtUpdate->execute();
                     }
                 }
+            }
+
+            if ($taskLinks !== []) {
+                (new ProjTasksRepository())->relinkByCatalog($conn, $projectId, $taskLinks);
             }
 
             $conn->commit();

@@ -13,6 +13,7 @@ use App\adms\Models\Repository\projects\ProjProjectsRepository;
 use App\adms\Models\Repository\projects\ProjProjectStagesRepository;
 use App\adms\Models\Repository\projects\ProjStagesRepository;
 use App\adms\Models\Repository\projects\ProjStageGroupsRepository;
+use App\adms\Models\Repository\projects\ProjTasksRepository;
 use App\adms\Models\Services\LogResumoService;
 use App\adms\Models\Services\WorkdayCalendarService;
 use App\adms\Models\Services\WhatsappNotificationService;
@@ -201,7 +202,7 @@ class UpdateProject
         $pageElements = [
             'title_head' => 'Editar Projeto',
             'menu' => 'list-projects',
-            'buttonPermission' => ['ListProjects', 'UpdateProject'],
+            'buttonPermission' => ['ListProjects', 'UpdateProject', 'CreateTask', 'UpdateTask'],
         ];
 
         $pageLayoutService = new PageLayoutService();
@@ -209,6 +210,7 @@ class UpdateProject
 
         $projectId = (int) ($this->data['form']['id'] ?? 0);
         if ($projectId > 0) {
+            $this->data['projectTasks'] = (new ProjTasksRepository())->getByProject($projectId);
             $returnUrl = $_ENV['URL_ADM'] . 'update-project/' . $projectId;
             $this->data['log_resumo'] = LogResumoService::getResumo('proj_projects', $projectId, $returnUrl);
         }
@@ -254,6 +256,7 @@ class UpdateProject
         }
 
         $repo = new ProjProjectsRepository();
+        $current = $repo->getOne($id);
         $updated = $repo->update($id, [
             'type' => $form['type'],
             'name' => trim($form['name']),
@@ -261,8 +264,8 @@ class UpdateProject
             'start_date' => $form['start_date'] ?: null,
             'expected_end_date' => $form['expected_end_date'] ?: null,
             'end_date' => $form['end_date'] ?: null,
-            'open_activities' => (int)($form['open_activities'] ?? 0),
-            'percent_complete' => (float)($form['percent_complete'] ?? 0),
+            'open_activities' => (int) (is_array($current) ? ($current['open_activities'] ?? 0) : 0),
+            'percent_complete' => (float) (is_array($current) ? ($current['percent_complete'] ?? 0) : 0),
             'pn_id' => null,
             'pn_code' => $form['pn_code'] ?? null,
             'pn_name' => $form['pn_name'] ?? null,
@@ -275,6 +278,7 @@ class UpdateProject
         if ($updated) {
             // Salvar etapas do projeto (se vieram no formulário)
             $this->saveProjectStages($id, $form);
+            $repo->refreshProgress($id);
 
             GenerateLog::generateLog('info', 'Projeto atualizado', ['id' => $id]);
             $_SESSION['msg'] = 'Projeto atualizado com sucesso.';
@@ -895,7 +899,32 @@ class UpdateProject
 
         $this->data['stages'] = $rawStages;
 
+        $projectsRepo = new ProjProjectsRepository();
+        $projectRow = $projectsRepo->getOne($projectId);
+        $tasksRepo = new ProjTasksRepository();
+        $ownerId = (int) (is_array($projectRow) ? ($projectRow['owner_user_id'] ?? 0) : 0);
+        $dept = $ownerId > 0 ? $tasksRepo->departmentIdOfUser($ownerId) : 0;
+        if ($dept <= 0) {
+            $dept = (int) ($_SESSION['user_department_id'] ?? 0);
+        }
+        $seeded = 0;
+        if ($dept > 0) {
+            $seeded = $tasksRepo->seedFromGroup(
+                $projectId,
+                $groupId,
+                $dept,
+                (int) ($_SESSION['user_id'] ?? 0),
+                $ownerId
+            );
+        }
+        $projectsRepo->refreshProgress($projectId);
+
         $_SESSION['msg'] = 'Etapas do projeto substituídas com sucesso a partir do grupo selecionado.';
+        if ($seeded > 0) {
+            $_SESSION['msg'] .= ' ' . $seeded . ' tarefa(s) padrão incluída(s).';
+        } elseif ($dept <= 0) {
+            $_SESSION['msg'] .= ' Tarefas padrão não foram criadas porque não há departamento no responsável nem no seu usuário.';
+        }
         $_SESSION['msg_type'] = 'success';
 
         // Recarrega a tela mantendo a aba de etapas ativa

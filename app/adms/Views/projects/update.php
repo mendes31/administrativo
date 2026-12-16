@@ -379,6 +379,53 @@ use App\adms\Helpers\CSRFHelper;
                         <div class="mt-2">
                             <button type="button" class="btn btn-sm btn-outline-primary" onclick="addStageRow()">Adicionar etapa</button>
                         </div>
+
+                        <?php
+                        $projectTasks = $this->data['projectTasks'] ?? [];
+                        $canCreateTask = in_array('CreateTask', $this->data['buttonPermission'] ?? [], true);
+                        ?>
+                        <div class="mt-4">
+                            <h3 class="h6">Tarefas do projeto</h3>
+                            <p class="text-muted small mb-2">O percentual e as atividades em aberto acompanham estas tarefas. O campo Atividade da etapa continua sendo só o rótulo da fase.</p>
+                            <?php if ($projectTasks === []): ?>
+                                <p class="text-muted">Nenhuma tarefa vinculada. Enquanto não houver tarefa, o percentual usa as etapas marcadas como concluídas.</p>
+                            <?php else: ?>
+                                <div class="table-responsive mb-3">
+                                    <table class="table table-sm align-middle">
+                                        <thead>
+                                            <tr>
+                                                <th>Tarefa</th>
+                                                <th>Etapa</th>
+                                                <th>Responsável</th>
+                                                <th>Prazo</th>
+                                                <th>Status</th>
+                                                <th></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <?php foreach ($projectTasks as $projectTask): ?>
+                                                <tr>
+                                                    <td><?= htmlspecialchars((string) $projectTask['title']) ?></td>
+                                                    <td><?= htmlspecialchars((string) ($projectTask['stage_name'] ?? 'Sem etapa')) ?></td>
+                                                    <td><?= htmlspecialchars((string) ($projectTask['assignee_name'] ?? '—')) ?></td>
+                                                    <td><?= htmlspecialchars((string) ($projectTask['due_date'] ?: '—')) ?></td>
+                                                    <td><?= htmlspecialchars((string) $projectTask['status']) ?></td>
+                                                    <td class="text-end">
+                                                        <?php if (in_array('UpdateTask', $this->data['buttonPermission'] ?? [], true)): ?>
+                                                            <a class="btn btn-warning btn-sm" href="<?= $_ENV['URL_ADM'] ?>update-task/<?= (int) $projectTask['id'] ?>">Abrir</a>
+                                                        <?php endif; ?>
+                                                    </td>
+                                                </tr>
+                                            <?php endforeach; ?>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            <?php endif; ?>
+
+                            <?php if ($canCreateTask): ?>
+                                <a class="btn btn-success btn-sm" href="<?= $_ENV['URL_ADM'] ?>create-task?project_id=<?= (int) ($this->data['form']['id'] ?? 0) ?>&return_to=project">Incluir tarefa</a>
+                            <?php endif; ?>
+                        </div>
                         </fieldset>
                     </div>
 

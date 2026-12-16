@@ -1,0 +1,56 @@
+.work-kanban-board {
+    display: flex;
+    gap: 0.75rem;
+    overflow-x: auto;
+    align-items: stretch;
+    min-height: 60vh;
+    padding-bottom: 0.5rem;
+}
+
+.work-kanban-column {
+    flex: 1 0 220px;
+    background: #f4f6f8;
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    min-width: 220px;
+}
+
+.work-kanban-column-header {
+    padding: 0.6rem 0.75rem;
+    font-weight: 600;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #e2e6ea;
+}
+
+.work-kanban-column-body {
+    padding: 0.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    min-height: 8rem;
+    flex: 1;
+}
+
+.work-kanban-card {
+    background: #fff;
+    border-radius: 6px;
+    padding: 0.55rem 0.65rem;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    cursor: grab;
+}
+
+.work-kanban-card a {
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.work-kanban-card.is-overdue {
+    border-left: 3px solid #dc3545;
+}
+
+.work-kanban-card.sortable-ghost {
+    opacity: 0.4;
+}

@@ -1,0 +1,29 @@
+<h1>Quadro do setor</h1>
+
+<h2>Função no sistema</h2>
+<p>Mostra as tarefas do departamento em colunas de status. Arrastar o cartão muda o status, com a mesma regra de dependência da edição da tarefa.</p>
+
+<p><strong>Quem acessa:</strong> <em>KanbanDepartmentWork</em> para ver. Arrastar exige <em>UpdateTask</em>.</p>
+
+<h2>Fluxo principal</h2>
+<ol>
+    <li>Abra <strong>Gestão de Projetos → Quadro do setor</strong>.</li>
+    <li>Se você vê todos os setores, escolha o departamento no topo.</li>
+    <li>Arraste o cartão para A fazer, Em andamento, Bloqueada, Concluída ou Cancelada.</li>
+    <li>Clique no título para abrir a tarefa.</li>
+</ol>
+
+<h2>Campos e parâmetros</h2>
+<div class="help-field"><strong>Coluna</strong> É o status da tarefa. O cartão com faixa vermelha está atrasado.</div>
+<div class="help-field"><strong>Cartão</strong> Título, responsável, projeto (ou “Sem projeto”) e prazo.</div>
+<div class="help-field"><strong>Setor</strong> O quadro segue a mesma regra da lista: seu departamento, ou outro se você tem <em>ViewAllDepartmentWork</em>.</div>
+
+<h2>Problemas comuns</h2>
+<dl>
+    <dt>O cartão volta para a coluna anterior</dt>
+    <dd>A predecessora não está concluída, ou a sua sessão não pode alterar a tarefa. O aviso explica o motivo.</dd>
+    <dt>Não consigo arrastar</dt>
+    <dd>Falta a permissão <em>UpdateTask</em>. A visualização do quadro continua disponível.</dd>
+    <dt>O quadro não mostra uma tarefa antiga</dt>
+    <dd>A consulta traz até 400 tarefas do recorte, as de prazo mais próximo primeiro.</dd>
+</dl>

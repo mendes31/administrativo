@@ -4,6 +4,7 @@ namespace App\adms\Controllers\projects;
 
 use App\adms\Controllers\Services\PageLayoutService;
 use App\adms\Controllers\Services\PaginationService;
+use App\adms\Models\Repository\DepartmentsRepository;
 use App\adms\Models\Repository\projects\ProjProjectsRepository;
 use App\adms\Views\Services\LoadViewService;
 
@@ -26,6 +27,8 @@ class ListProjects
             'type' => $_GET['type'] ?? '',
             'status' => $_GET['status'] ?? '',
             'active' => $_GET['active'] ?? '',
+            'department_id' => $_GET['department_id'] ?? '',
+            'overdue' => $_GET['overdue'] ?? '',
         ];
 
         $repo = new ProjProjectsRepository();
@@ -43,6 +46,7 @@ class ListProjects
         $this->data['pagination'] = $pagination;
         $this->data['per_page'] = $this->limitResult;
         $this->data['filters'] = $filters;
+        $this->data['listDepartments'] = (new DepartmentsRepository())->getAllDepartmentsSelect();
 
         $pageElements = [
             'title_head' => 'Projetos',

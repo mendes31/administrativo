@@ -124,6 +124,49 @@ use App\adms\Helpers\CSRFHelper;
                 </div>
 
                 <div class="col-12 mt-3">
+                    <h5>Tarefas padrão</h5>
+                    <p class="text-muted small">Ao aplicar este grupo num projeto, estas tarefas são criadas na etapa correspondente. A etapa precisa estar na lista acima.</p>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle" id="group-tasks-table">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 12%;">Seq.</th>
+                                    <th style="width: 28%;">Etapa</th>
+                                    <th>Título</th>
+                                    <th style="width: 16%;">Prioridade</th>
+                                    <th style="width: 10%;"></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($this->data['taskTemplates'] ?? [] as $idx => $template): ?>
+                                    <tr>
+                                        <td><input type="number" min="1" class="form-control form-control-sm" name="group_task_sequence[<?= (int) $idx ?>]" value="<?= (int) ($template['sequence'] ?? ($idx + 1)) ?>"></td>
+                                        <td>
+                                            <select class="form-select form-select-sm" name="group_task_stage_id[<?= (int) $idx ?>]">
+                                                <option value="">Selecione</option>
+                                                <?php foreach ($listStages as $opt): ?>
+                                                    <option value="<?= (int) $opt['id'] ?>" <?= (string) $opt['id'] === (string) ($template['stage_id'] ?? '') ? 'selected' : '' ?>><?= htmlspecialchars($opt['name']) ?></option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        </td>
+                                        <td><input type="text" class="form-control form-control-sm" name="group_task_title[<?= (int) $idx ?>]" value="<?= htmlspecialchars((string) ($template['title'] ?? '')) ?>"></td>
+                                        <td>
+                                            <select class="form-select form-select-sm" name="group_task_priority[<?= (int) $idx ?>]">
+                                                <?php foreach (['BAIXA' => 'Baixa', 'MEDIA' => 'Média', 'ALTA' => 'Alta', 'URGENTE' => 'Urgente'] as $code => $label): ?>
+                                                    <option value="<?= $code ?>" <?= ($template['priority'] ?? 'MEDIA') === $code ? 'selected' : '' ?>><?= $label ?></option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                        </td>
+                                        <td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger" onclick="this.closest('tr').remove()">Remover</button></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="addGroupTaskRow()">Adicionar tarefa padrão</button>
+                </div>
+
+                <div class="col-12 mt-3">
                     <button type="submit" class="btn btn-warning btn-sm">Salvar</button>
                 </div>
 
@@ -175,6 +218,26 @@ function addGroupStageRow() {
         '<td class=\"text-end\"><button type=\"button\" class=\"btn btn-sm btn-outline-danger\" onclick=\"removeGroupStageRow(this)\">Remover</button></td>';
     tbody.appendChild(tr);
     reindexGroupStageRows();
+}
+
+function addGroupTaskRow() {
+    var tbody = document.querySelector('#group-tasks-table tbody');
+    if (!tbody) return;
+    var idx = tbody.querySelectorAll('tr').length;
+    var listStages = <?php echo json_encode($this->data['listStages'] ?? [], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
+    var stagesOpts = '<option value="">Selecione</option>';
+    (listStages || []).forEach(function (s) {
+        var name = String(s.name || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+        stagesOpts += '<option value="' + s.id + '">' + name + '</option>';
+    });
+    var tr = document.createElement('tr');
+    tr.innerHTML =
+        '<td><input type="number" min="1" class="form-control form-control-sm" name="group_task_sequence[' + idx + ']" value="' + (idx + 1) + '"></td>' +
+        '<td><select class="form-select form-select-sm" name="group_task_stage_id[' + idx + ']">' + stagesOpts + '</select></td>' +
+        '<td><input type="text" class="form-control form-control-sm" name="group_task_title[' + idx + ']" value=""></td>' +
+        '<td><select class="form-select form-select-sm" name="group_task_priority[' + idx + ']"><option value="BAIXA">Baixa</option><option value="MEDIA" selected>Média</option><option value="ALTA">Alta</option><option value="URGENTE">Urgente</option></select></td>' +
+        '<td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger" onclick="this.closest(\'tr\').remove()">Remover</button></td>';
+    tbody.appendChild(tr);
 }
 </script>
 

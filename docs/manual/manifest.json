@@ -1232,6 +1232,16 @@
                     "file": "qualidade/view-document.html"
                 },
                 {
+                    "id": "documento-consulta",
+                    "title": "Consulta de documento no navegador",
+                    "file": "qualidade/documento-consulta.html"
+                },
+                {
+                    "id": "painel-copias",
+                    "title": "Painel de cópias controladas",
+                    "file": "qualidade/painel-copias.html"
+                },
+                {
                     "id": "create-document",
                     "title": "Página para cadastrar Documentos",
                     "file": "qualidade/create-document.html"
@@ -1417,6 +1427,36 @@
                     "id": "list-projects",
                     "title": "Listar Projetos",
                     "file": "projetos/list-projects.html"
+                },
+                {
+                    "id": "list-my-tasks",
+                    "title": "Minhas atividades",
+                    "file": "projetos/list-my-tasks.html"
+                },
+                {
+                    "id": "list-department-work",
+                    "title": "Trabalho do setor",
+                    "file": "projetos/list-department-work.html"
+                },
+                {
+                    "id": "create-task",
+                    "title": "Cadastrar tarefa",
+                    "file": "projetos/create-task.html"
+                },
+                {
+                    "id": "update-task",
+                    "title": "Editar tarefa",
+                    "file": "projetos/update-task.html"
+                },
+                {
+                    "id": "kanban-department-work",
+                    "title": "Quadro do setor",
+                    "file": "projetos/kanban-department-work.html"
+                },
+                {
+                    "id": "department-work-panel",
+                    "title": "Painel do setor",
+                    "file": "projetos/department-work-panel.html"
                 },
                 {
                     "id": "sap-projects-dashboard",

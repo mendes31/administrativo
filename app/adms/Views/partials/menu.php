@@ -839,7 +839,22 @@ $menus = [
             [
                 'label' => 'Documentos',
                 'url' => $_ENV['URL_ADM'] . 'list-documents',
-                'permission' => 'ListDocuments'
+                'permission' => 'ListDocuments',
+                'related_routes' => [
+                    'list-documents',
+                    'create-document',
+                    'view-document',
+                    'update-document',
+                    'delete-document',
+                    'documento-consulta',
+                    'list-document-positions',
+                ],
+            ],
+            [
+                'label' => 'Cópias',
+                'url' => $_ENV['URL_ADM'] . 'painel-copias',
+                'permission' => 'ListDocuments',
+                'related_routes' => ['painel-copias'],
             ],
         ]
     ],
@@ -878,11 +893,11 @@ $menus = [
                 'url' => $_ENV['URL_ADM'] . 'list-training-status',
                 'permission' => 'ListTrainingStatus'
             ],
-            [
+            ...(\App\adms\Helpers\AppEnvironmentHelper::isLocalTestEnvironment() ? [[
                 'label' => 'Testar Notificações',
                 'url' => $_ENV['URL_ADM'] . 'test-notification',
                 'permission' => 'TestNotification'
-            ],
+            ]] : []),
             [
                 'label' => 'Avaliações e Questionários',
                 'icon' => 'fa-solid fa-clipboard-question',
@@ -934,6 +949,26 @@ $menus = [
         'icon' => 'fa-solid fa-diagram-project',
         'label' => 'Gestão de Projetos',
         'submenu' => [
+            [
+                'label' => 'Minhas atividades',
+                'url' => $_ENV['URL_ADM'] . 'list-my-tasks',
+                'permission' => 'ListMyTasks'
+            ],
+            [
+                'label' => 'Trabalho do setor',
+                'url' => $_ENV['URL_ADM'] . 'list-department-work',
+                'permission' => 'ListDepartmentWork'
+            ],
+            [
+                'label' => 'Quadro do setor',
+                'url' => $_ENV['URL_ADM'] . 'kanban-department-work',
+                'permission' => 'KanbanDepartmentWork'
+            ],
+            [
+                'label' => 'Painel do setor',
+                'url' => $_ENV['URL_ADM'] . 'department-work-panel',
+                'permission' => 'DepartmentWorkPanel'
+            ],
             [
                 'label' => 'Projetos',
                 'url' => $_ENV['URL_ADM'] . 'list-projects',
@@ -2453,6 +2488,42 @@ if (!function_exists('admsMenuItemRouteSlugs')) {
     }
 }
 
+/** Rotas que já têm item próprio no menu. A página aberta ganha do token do controller. */
+if (!function_exists('admsMenuRememberRoutes')) {
+    /**
+     * @param array<int, array<string, mixed>> $items
+     */
+    function admsMenuRememberRoutes(array $items): void
+    {
+        static $ready = false;
+        if ($ready) {
+            return;
+        }
+        $ready = true;
+        $walk = function (array $nodes) use (&$walk): void {
+            foreach ($nodes as $node) {
+                if (!is_array($node)) {
+                    continue;
+                }
+                if (!empty($node['submenu']) && is_array($node['submenu'])) {
+                    $walk($node['submenu']);
+                }
+                foreach (admsMenuItemRouteSlugs($node) as $slug) {
+                    $GLOBALS['adms_menu_exact_routes'][$slug] = true;
+                }
+            }
+        };
+        $walk($items);
+    }
+}
+
+if (!function_exists('admsMenuExactRouteExists')) {
+    function admsMenuExactRouteExists(string $slug): bool
+    {
+        return $slug !== '' && !empty($GLOBALS['adms_menu_exact_routes'][$slug]);
+    }
+}
+
 /** Item folha ativo: prioriza URL/rota; permission só com rota compatível. */
 if (!function_exists('admsMenuIsCrudChildRoute')) {
     /**
@@ -2499,6 +2570,10 @@ if (!function_exists('admsMenuItemMatchesCurrentRequest')) {
                 if (admsMenuIsCrudChildRoute($slug, $first)) {
                     return true;
                 }
+            }
+            // A página aberta já pertence a outro item. Não acende este pelo token do controller.
+            if (admsMenuExactRouteExists($first)) {
+                return false;
             }
         }
 
@@ -2648,6 +2723,9 @@ if (!function_exists('countPermittedSubmenus')) {
                         int $nivel = 0,
                         string $parentId = 'sidenavMenuNav'
                     ): void {
+                        if ($nivel === 0) {
+                            admsMenuRememberRoutes($menus);
+                        }
                         foreach ($menus as $index => $menu) {
                             $hasSubmenu = !empty($menu['submenu']);
                             $hasPermitted = menuEntryAllowed($menu, $menuPermission);

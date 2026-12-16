@@ -38,6 +38,7 @@ class UpdateStageGroup
 
         // Carregar etapas do grupo e catálogo de etapas para o formulário
         $this->data['items'] = $repo->getItemsByGroup((int)$id);
+        $this->data['taskTemplates'] = $repo->getTaskTemplates((int)$id);
 
         $stagesRepo = new ProjStagesRepository();
         $this->data['listStages'] = $stagesRepo->getAllForSelect();
@@ -155,6 +156,24 @@ class UpdateStageGroup
         }
 
         $repo->replaceItemsForGroup($groupId, $lines);
+
+        $templateStageIds = $form['group_task_stage_id'] ?? [];
+        $templateTitles = $form['group_task_title'] ?? [];
+        $templatePriorities = $form['group_task_priority'] ?? [];
+        $templateSequences = $form['group_task_sequence'] ?? [];
+        $templateLines = [];
+        if (is_array($templateStageIds)) {
+            foreach ($templateStageIds as $idx => $stageId) {
+                $templateLines[] = [
+                    'stage_id' => (int) $stageId,
+                    'title' => (string) ($templateTitles[$idx] ?? ''),
+                    'priority' => (string) ($templatePriorities[$idx] ?? 'MEDIA'),
+                    'sequence' => (int) ($templateSequences[$idx] ?? ($idx + 1)),
+                ];
+            }
+        }
+        $allowedStageIds = array_map(static fn (array $line): int => (int) $line['stage_id'], $lines);
+        $repo->replaceTaskTemplates($groupId, $templateLines, $allowedStageIds);
 
         $depoisItems = $repo->getItemsByGroup($groupId);
 
