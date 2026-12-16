@@ -10,6 +10,7 @@ use App\adms\Models\Repository\UsersRepository;
 use App\adms\Models\Repository\projects\ProjProjectStagesRepository;
 use App\adms\Models\Repository\projects\ProjProjectsRepository;
 use App\adms\Models\Repository\projects\ProjTasksRepository;
+use App\adms\Models\Repository\projects\ProjWorkCatalogRepository;
 use App\adms\Models\Services\ProjTaskAccess;
 use App\adms\Models\Services\ProjTaskWriter;
 use App\adms\Views\Services\LoadViewService;
@@ -29,7 +30,9 @@ class CreateTask
                 'priority' => 'MEDIA',
                 'status' => 'A_FAZER',
                 'assignee_user_id' => ProjTaskAccess::userId(),
-                'department_id' => ProjTaskAccess::departmentId(),
+                'department_id' => (int) ($_GET['department_id'] ?? 0) > 0
+                    ? (int) $_GET['department_id']
+                    : ProjTaskAccess::departmentId(),
             ];
         }
 
@@ -54,10 +57,30 @@ class CreateTask
         $this->data['projectStages'] = $projectId > 0
             ? (new ProjProjectStagesRepository())->getByProject($projectId)
             : [];
+        $stageId = (int) ($this->data['form']['proj_project_stage_id'] ?? 0);
+        $departmentId = (int) ($this->data['form']['department_id'] ?? 0);
+        if ($departmentId <= 0) {
+            $departmentId = ProjTaskAccess::departmentId();
+        }
+        $catalog = new ProjWorkCatalogRepository();
+        $this->data['workStatuses'] = $catalog->statuses($departmentId);
+        $this->data['workLists'] = $catalog->lists($departmentId);
+        $this->data['workFields'] = $catalog->fields($departmentId);
+        $this->data['fieldValues'] = is_array($this->data['form']['custom_field'] ?? null) ? $this->data['form']['custom_field'] : [];
+        $this->data['followerIds'] = is_array($this->data['form']['follower_user_ids'] ?? null)
+            ? array_map('intval', $this->data['form']['follower_user_ids'])
+            : [];
+        $this->data['followerCandidates'] = $usersRepo->listActiveUsersWithProjectAccess();
+        $this->data['dependencyOptions'] = (new ProjTasksRepository())->listDependencyOptions(
+            0,
+            $stageId > 0 ? $stageId : null,
+            $projectId > 0 ? $projectId : null,
+            $departmentId
+        );
 
         $pageElements = [
             'title_head' => 'Cadastrar tarefa',
-            'menu' => 'list-my-tasks',
+            'menu' => ProjTaskAccess::originMenu((string) ($this->data['form']['return_to'] ?? '')),
             'buttonPermission' => ['ListMyTasks', 'ListDepartmentWork', 'CreateTask'],
         ];
         $pageLayoutService = new PageLayoutService();
@@ -89,6 +112,10 @@ class CreateTask
 
         $lines = preg_split('/\r\n|\r|\n/', (string) ($form['checklist_lines'] ?? '')) ?: [];
         $repo->replaceChecklist((int) $newId, ProjTaskHelper::checklistFromLines($lines));
+        $catalog = new ProjWorkCatalogRepository();
+        $followers = is_array($form['follower_user_ids'] ?? null) ? array_map('intval', $form['follower_user_ids']) : [];
+        $catalog->setFollowers((int) $newId, (new UsersRepository())->filterActiveProjectUserIds($followers));
+        $catalog->saveFieldValues((int) $newId, (int) $built['data']['department_id'], is_array($form['custom_field'] ?? null) ? $form['custom_field'] : []);
         ProjTaskWriter::notifyAssigned((int) $newId, (string) $built['data']['title'], (int) $built['data']['assignee_user_id'], 0);
 
         $_SESSION['msg'] = "<div class='alert alert-success' role='alert'>Tarefa cadastrada.</div>";
@@ -98,8 +125,16 @@ class CreateTask
 
             return;
         }
-        if (($form['return_to'] ?? '') === 'board') {
-            header('Location: ' . $_ENV['URL_ADM'] . 'list-department-work');
+        $returnTo = (string) ($form['return_to'] ?? '');
+        $back = match ($returnTo) {
+            'board' => 'list-department-work',
+            'kanban' => 'kanban-department-work',
+            'panel' => 'department-work-panel',
+            'mine' => 'list-my-tasks',
+            default => '',
+        };
+        if ($back !== '') {
+            header('Location: ' . $_ENV['URL_ADM'] . $back);
 
             return;
         }

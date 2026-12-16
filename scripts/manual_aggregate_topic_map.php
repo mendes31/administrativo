@@ -25,7 +25,7 @@ function buildManualAggregateTopicMap(): array
         'create-branch', 'update-branch', 'view-branch',
     ], 'adm-configuracoes');
     $add([
-        'list-log-acessos', 'list-log-alteracoes', 'list-connected-users', 'list-users-last-access', 'log-settings',
+        'list-log-acessos', 'list-log-alteracoes', 'view-log-alteracao', 'list-connected-users', 'list-users-last-access', 'log-settings',
         'rdc658-checklist', 'save-rdc658-checklist-item',
     ], 'adm-logs');
     $add([

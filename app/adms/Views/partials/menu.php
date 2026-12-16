@@ -948,6 +948,7 @@ $menus = [
         'id' => 'gestao_projetos',
         'icon' => 'fa-solid fa-diagram-project',
         'label' => 'Gestão de Projetos',
+        'preserve_order' => true,
         'submenu' => [
             [
                 'label' => 'Minhas atividades',
@@ -970,6 +971,21 @@ $menus = [
                 'permission' => 'DepartmentWorkPanel'
             ],
             [
+                'label' => 'Carga do setor',
+                'url' => $_ENV['URL_ADM'] . 'department-workload',
+                'permission' => 'DepartmentWorkload'
+            ],
+            [
+                'label' => 'Solicitar ao setor',
+                'url' => $_ENV['URL_ADM'] . 'request-department-work',
+                'permission' => 'RequestDepartmentWork'
+            ],
+            [
+                'label' => 'Configurar trabalho do setor',
+                'url' => $_ENV['URL_ADM'] . 'configure-department-work',
+                'permission' => 'ConfigureDepartmentWork'
+            ],
+            [
                 'label' => 'Projetos',
                 'url' => $_ENV['URL_ADM'] . 'list-projects',
                 'permission' => 'ListProjects'
@@ -983,16 +999,6 @@ $menus = [
                 'label' => 'Grupos de Etapas',
                 'url' => $_ENV['URL_ADM'] . 'list-stage-groups',
                 'permission' => 'ListStageGroups'
-            ],
-            [
-                'label' => 'Dashboard SAP',
-                'url' => $_ENV['URL_ADM'] . 'sap-projects-dashboard',
-                'permission' => 'SapProjectsDashboard'
-            ],
-            [
-                'label' => 'Relatórios SAP',
-                'url' => $_ENV['URL_ADM'] . 'sap-projects-reports',
-                'permission' => 'SapProjectsReports'
             ],
         ]
     ],
@@ -2346,7 +2352,7 @@ if (!function_exists('sortAdmsMenuTree')) {
     function sortAdmsMenuTree(array $menus): array
     {
         foreach ($menus as $index => $menu) {
-            if (!empty($menu['submenu']) && is_array($menu['submenu'])) {
+            if (!empty($menu['submenu']) && is_array($menu['submenu']) && empty($menu['preserve_order'])) {
                 $menus[$index]['submenu'] = sortAdmsMenuTree($menu['submenu']);
             }
         }

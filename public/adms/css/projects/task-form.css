@@ -1,0 +1,91 @@
+.task-page .task-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 22rem;
+    gap: 1rem 1.25rem;
+    align-items: start;
+}
+
+.task-essentials {
+    background: #f5f8ff;
+    border: 1px solid #d0e2ff;
+    border-left: 4px solid #0073ea;
+    border-radius: 8px;
+    padding: 0.9rem 0.9rem 0.2rem;
+}
+
+.task-essentials .form-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: #323338;
+    margin-bottom: 0.2rem;
+}
+
+.task-title-input {
+    font-size: 1.2rem;
+    font-weight: 600;
+}
+
+.task-side {
+    position: sticky;
+    top: 0.75rem;
+}
+
+.task-fold {
+    border: 1px solid #e6e9ef;
+    border-radius: 8px;
+    background: #fff;
+    margin-bottom: 0.5rem;
+}
+
+.task-fold > summary {
+    cursor: pointer;
+    padding: 0.7rem 0.9rem;
+    font-weight: 600;
+    color: #323338;
+}
+
+.task-fold[open] > summary {
+    color: #0073ea;
+}
+
+.task-fold-body {
+    padding: 0 0.9rem 0.9rem;
+}
+
+.task-group-label {
+    margin: 0.35rem 0 0;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #676879;
+}
+
+.task-block {
+    border: 1px solid #e6e9ef;
+    border-radius: 8px;
+    background: #fff;
+    padding: 1rem;
+    margin-top: 1rem;
+}
+
+.task-block h3 {
+    font-size: 0.95rem;
+    margin-bottom: 0.75rem;
+}
+
+.task-save {
+    margin-top: 0.75rem;
+}
+
+@media (max-width: 991.98px) {
+    .task-page .task-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .task-side {
+        position: static;
+    }
+}

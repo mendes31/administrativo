@@ -19,6 +19,7 @@ use App\adms\Models\Services\InformativosStatusUpdaterService;
 use App\adms\Models\Services\TrainingLntDigestService;
 use App\adms\Models\Services\WhistleblowingRetentionService;
 use App\adms\Models\Services\SstMaintenanceService;
+use App\adms\Models\Services\ProjTaskDueAlerts;
 
 /**
  * Controller login
@@ -208,6 +209,7 @@ class Login
             WhistleblowingRetentionService::ensureUpdated(false);
             TrainingLntDigestService::ensureUpdated(false);
             SstMaintenanceService::ensureUpdated(false);
+            ProjTaskDueAlerts::ensureUpdated(false);
 
             // Verificar consentimento LGPD antes de liberar acesso
             // Exceções:

@@ -32,6 +32,27 @@ final class ProjTaskHelper
         'URGENTE' => 'Urgente',
     ];
 
+    public const CLASSES = [
+        'PADRAO' => 'Padrão',
+        'EXPEDITE' => 'Urgente de fluxo',
+        'DATA_FIXA' => 'Data fixa',
+        'INTANGIVEL' => 'Intangível',
+    ];
+
+    public const RECURRENCE = [
+        '' => 'Não repetir',
+        'DIARIA' => 'Todo dia',
+        'SEMANAL' => 'Toda semana',
+        'MENSAL' => 'Todo mês',
+    ];
+
+    public const STATUS_CATEGORIES = [
+        'ABERTO' => 'Em aberto',
+        'BLOQUEADO' => 'Bloqueado',
+        'CONCLUIDO' => 'Concluído',
+        'CANCELADO' => 'Cancelado',
+    ];
+
     public static function status(string $code): string
     {
         $code = strtoupper($code);
@@ -46,11 +67,72 @@ final class ProjTaskHelper
         return self::PRIORITIES[$code] ?? $code;
     }
 
-    public static function normalizeStatus(string $code): string
+    /**
+     * @param list<string> $allowed códigos extras do setor, além dos cinco padrões
+     */
+    public static function normalizeStatus(string $code, array $allowed = []): string
+    {
+        $code = strtoupper(trim($code));
+        $code = preg_replace('/[^A-Z0-9_]/', '', $code) ?? '';
+        if ($code === '') {
+            return 'A_FAZER';
+        }
+        if (isset(self::STATUSES[$code]) || in_array($code, $allowed, true)) {
+            return $code;
+        }
+
+        return 'A_FAZER';
+    }
+
+    public static function codeFromLabel(string $label): string
+    {
+        $map = [
+            'Á' => 'A', 'À' => 'A', 'Ã' => 'A', 'Â' => 'A',
+            'É' => 'E', 'Ê' => 'E',
+            'Í' => 'I',
+            'Ó' => 'O', 'Ô' => 'O', 'Õ' => 'O',
+            'Ú' => 'U', 'Ü' => 'U',
+            'Ç' => 'C',
+        ];
+        $label = strtr(mb_strtoupper(trim($label)), $map);
+        $code = preg_replace('/[^A-Z0-9]+/', '_', $label) ?? '';
+        $code = trim($code, '_');
+        if ($code === '') {
+            $code = 'STATUS';
+        }
+
+        return substr($code, 0, 40);
+    }
+
+    public static function classOfService(string $code): string
     {
         $code = strtoupper(trim($code));
 
-        return isset(self::STATUSES[$code]) ? $code : 'A_FAZER';
+        return self::CLASSES[$code] ?? self::CLASSES['PADRAO'];
+    }
+
+    public static function normalizeClass(string $code): string
+    {
+        $code = strtoupper(trim($code));
+
+        return isset(self::CLASSES[$code]) ? $code : 'PADRAO';
+    }
+
+    public static function normalizeRecurrence(string $code): string
+    {
+        $code = strtoupper(trim($code));
+
+        return isset(self::RECURRENCE[$code]) ? $code : '';
+    }
+
+    public static function categoryOfDefault(string $code): string
+    {
+        return match (strtoupper($code)) {
+            'BLOQUEADA' => 'BLOQUEADO',
+            'CONCLUIDA' => 'CONCLUIDO',
+            'CANCELADA' => 'CANCELADO',
+            default => 'ABERTO',
+        };
     }
 
     public static function normalizePriority(string $code): string

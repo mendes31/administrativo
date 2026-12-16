@@ -16,6 +16,7 @@
 
 namespace Routes;
 
+use App\adms\Helpers\FatalErrorPage;
 use App\adms\Helpers\GenerateLog;
 use App\adms\Helpers\SlugController;
 
@@ -429,7 +430,7 @@ class LoadPageAdm
                 'classLoad' => isset($this->classLoad) ? $this->classLoad : null,
             ]);
 
-            die("Erro 003: Por favor tente novamente. Caso o problema persista, entre em contato com o adminstrador {$_ENV['EMAIL_ADM']}");
+            FatalErrorPage::saida("Erro 003: Por favor tente novamente. Caso o problema persista, entre em contato com o adminstrador {$_ENV['EMAIL_ADM']}");
         }
 
         // Após checar se a controller existe, adicionar fallback seguro para nomes de ação
@@ -590,7 +591,7 @@ class LoadPageAdm
             $classLoad->{$metodo}();
         } else {
             GenerateLog::generateLog("error", "Método não encontrado.", ['pagina' => $this->urlController, 'parametro' => $this->urlParameter]);
-            die("Erro 004: Por favor tente novamente. Caso o problema persista, entre em contato com o adminstrador {$_ENV['EMAIL_ADM']}");
+            FatalErrorPage::saida("Erro 004: Por favor tente novamente. Caso o problema persista, entre em contato com o adminstrador {$_ENV['EMAIL_ADM']}");
         }
     }
 }

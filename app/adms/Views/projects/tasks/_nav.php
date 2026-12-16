@@ -17,6 +17,20 @@ $views = [
         <a href="<?= $base . $view[1] ?>" class="monday-view<?= $boardView === $key ? ' is-active' : '' ?>"><?= $view[2] ?></a>
     <?php endforeach; ?>
     <?php if (in_array('CreateTask', $buttons, true)): ?>
-        <a href="<?= $base ?>create-task" class="monday-view monday-view-add">Nova tarefa</a>
+        <?php
+        $createDept = (string) ($this->data['department_choice'] ?? '');
+        $createReturn = match ($boardView) {
+            'table' => 'board',
+            'kanban' => 'kanban',
+            'panel' => 'panel',
+            'mine' => 'mine',
+            default => 'mine',
+        };
+        $createHref = $base . 'create-task?return_to=' . $createReturn;
+        if ($createDept !== '' && $createDept !== 'all') {
+            $createHref .= '&department_id=' . (int) $createDept;
+        }
+        ?>
+        <a href="<?= htmlspecialchars($createHref) ?>" class="monday-view monday-view-add">Nova tarefa</a>
     <?php endif; ?>
 </div>

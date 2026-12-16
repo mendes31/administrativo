@@ -2,6 +2,7 @@
 
 namespace Routes;
 
+use App\adms\Helpers\FatalErrorPage;
 use App\adms\Helpers\GenerateLog;
 use App\adms\Helpers\NotificationOpenHelper;
 use App\adms\Helpers\SlugController;
@@ -178,6 +179,15 @@ class LoadPageAdmAccessLevel
                 }
             }
         }
+        if (!$this->page) {
+            $uriCron = (string)($_SERVER['REQUEST_URI'] ?? '');
+            if (str_contains($uriCron, 'proj_task_due_cron') || str_contains($uriCron, 'proj-task-due-cron')) {
+                $this->page = $accessLevelPage->getPageByControllerUrl('proj-task-due-cron');
+                if ($this->page) {
+                    $this->urlController = 'ProjTaskDueCron';
+                }
+            }
+        }
         // URI pode trazer o slug mesmo se o primeiro segmento vier vazio/corrompido em alguns hosts.
         if (!$this->page && preg_match('#list-connected-users#i', (string)($_SERVER['REQUEST_URI'] ?? ''))) {
             $this->page = $accessLevelPage->getPageByControllerUrl('list-connected-users');
@@ -251,7 +261,7 @@ class LoadPageAdmAccessLevel
                 exit;
             }
 
-            die("Erro 003: Por favor tente novamente. Caso o problema persista, entre em contato com o administrador {$_ENV['EMAIL_ADM']}");
+            FatalErrorPage::saida("Erro 003: Por favor tente novamente. Caso o problema persista, entre em contato com o administrador {$_ENV['EMAIL_ADM']}");
         }
 
         // 2) Página pública: não precisa verificar login/permissão
@@ -712,7 +722,7 @@ class LoadPageAdmAccessLevel
         $hint = $hintPath !== null
             ? ('Esperado (PSR-4): ' . str_replace($this->projectRoot() . '/', '', $hintPath))
             : ('Classe: ' . $this->classLoad);
-        die(
+        FatalErrorPage::saida(
             'Erro 006: arquivo da controller não carregado (classe PHP ausente ou caminho incorreto no servidor). '
             . 'Não é falta de permissão: super administrador já tem acesso total na ACL. '
             . $hint . '. Veja candidatos_arquivo no log. '
@@ -835,7 +845,7 @@ class LoadPageAdmAccessLevel
                     exit;
                 }
 
-                die("Erro 004: Por favor tente novamente. Caso o problema persista, entre em contato com o administrador {$_ENV['EMAIL_ADM']}");
+                FatalErrorPage::saida("Erro 004: Por favor tente novamente. Caso o problema persista, entre em contato com o administrador {$_ENV['EMAIL_ADM']}");
             }
         } else {
             GenerateLog::generateLog("error", "Método não encontrado ou não invocável.", [
@@ -844,7 +854,7 @@ class LoadPageAdmAccessLevel
                 'metodo' => $metodo,
                 'classe' => $this->classLoad,
             ]);
-            die("Erro 004: Por favor tente novamente. Caso o problema persista, entre em contato com o administrador {$_ENV['EMAIL_ADM']}");
+            FatalErrorPage::saida("Erro 004: Por favor tente novamente. Caso o problema persista, entre em contato com o administrador {$_ENV['EMAIL_ADM']}");
         }
     }
 }

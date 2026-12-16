@@ -249,6 +249,7 @@ class UpdateProject
 
         if ($errors) {
             $this->data['errors'] = $errors;
+            $this->data['stages'] = $this->buildStagesFromForm($form);
             $_SESSION['msg'] = 'Verifique os campos obrigatórios.';
             $_SESSION['msg_type'] = 'danger';
             $this->view();
@@ -266,7 +267,7 @@ class UpdateProject
             'end_date' => $form['end_date'] ?: null,
             'open_activities' => (int) (is_array($current) ? ($current['open_activities'] ?? 0) : 0),
             'percent_complete' => (float) (is_array($current) ? ($current['percent_complete'] ?? 0) : 0),
-            'pn_id' => null,
+            'pn_id' => $this->keepPartnerId($form, is_array($current) ? $current : []),
             'pn_code' => $form['pn_code'] ?? null,
             'pn_name' => $form['pn_name'] ?? null,
             'contact_user_id' => !empty($form['contact_user_id']) ? (int)$form['contact_user_id'] : null,
@@ -314,6 +315,7 @@ class UpdateProject
         }
 
         $names       = $form['stage_name'];
+        $rowIds      = $form['project_stage_id'] ?? [];
         $stageIds    = $form['stage_id'] ?? [];
         $sequences   = $form['stage_sequence'] ?? [];
         $starts      = $form['stage_start_date'] ?? [];
@@ -368,6 +370,8 @@ class UpdateProject
             }
 
             $lines[] = [
+                'id'                   => !empty($rowIds[$idx]) ? (int) $rowIds[$idx] : null,
+                'slot'                 => (int) $idx,
                 'stage_id'             => $stageId,
                 'name'                 => $name,
                 'sequence'             => (int)($sequences[$idx] ?? ($idx + 1)),
@@ -467,7 +471,7 @@ class UpdateProject
 
             if ($myStatus === 'NAO_INICIADO' && $depStatus === 'CONCLUIDO') {
                 $line['status'] = 'EM_ANDAMENTO';
-                $statusByIndex[$idx] = 'EM_ANDAMENTO';
+                $statusByIndex[(int) ($line['slot'] ?? $idx)] = 'EM_ANDAMENTO';
             }
         }
         unset($line);
@@ -475,7 +479,10 @@ class UpdateProject
         // Carregar etapas antigas para detectar alterações campo a campo
         $projectStagesRepo = new ProjProjectStagesRepository();
         $oldStages = $projectStagesRepo->getByProject($projectId);
-        $oldStages = array_values($oldStages); // garantir índices sequenciais
+        $oldById = [];
+        foreach ($oldStages as $oldRow) {
+            $oldById[(int) ($oldRow['id'] ?? 0)] = $oldRow;
+        }
 
         // Persistir novas etapas
         $projectStagesRepo->replaceForProject($projectId, $lines);
@@ -494,7 +501,8 @@ class UpdateProject
             $newResp = $line['responsible_user_id'] ?? null;
             $newRespInt = !empty($newResp) ? (int)$newResp : null;
 
-            $oldStage = $oldStages[$idx] ?? null;
+            $lineId = (int) ($line['id'] ?? 0);
+            $oldStage = $lineId > 0 ? ($oldById[$lineId] ?? null) : null;
             $oldRespInt = $oldStage && !empty($oldStage['responsible_user_id'])
                 ? (int)$oldStage['responsible_user_id']
                 : null;
@@ -584,11 +592,25 @@ class UpdateProject
     }
 
     /**
-     * Retorna mapa id => name das etapas do catálogo para os IDs informados.
+     * Mantém o parceiro já gravado quando o formulário não envia um novo id.
      *
-     * @param int[] $ids
-     * @return array<int, string>
+     * @param array<string, mixed> $form
+     * @param array<string, mixed> $current
      */
+    private function keepPartnerId(array $form, array $current): ?int
+    {
+        $posted = $form['pn_id'] ?? null;
+        if ($posted !== null && $posted !== '' && (int) $posted > 0) {
+            return (int) $posted;
+        }
+        $stored = $current['pn_id'] ?? null;
+        if ($stored !== null && $stored !== '' && (int) $stored > 0) {
+            return (int) $stored;
+        }
+
+        return null;
+    }
+
     /**
      * @param int[] $ids
      * @return array<int, string>
@@ -617,6 +639,7 @@ class UpdateProject
         }
 
         $names        = $form['stage_name'];
+        $rowIds       = $form['project_stage_id'] ?? [];
         $stageIds     = $form['stage_id'] ?? [];
         $sequences    = $form['stage_sequence'] ?? [];
         $starts       = $form['stage_start_date'] ?? [];
@@ -663,7 +686,7 @@ class UpdateProject
             }
 
             $stages[] = [
-                'id'                  => null,
+                'id'                  => !empty($rowIds[$idx]) ? (int) $rowIds[$idx] : null,
                 'project_id'          => (int)($form['id'] ?? 0),
                 'stage_id'            => $stageId,
                 'name'                => $name,

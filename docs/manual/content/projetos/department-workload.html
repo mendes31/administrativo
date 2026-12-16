@@ -1,0 +1,30 @@
+<h1>Carga do setor</h1>
+
+<h2>Função no sistema</h2>
+<p>Mostra, por pessoa, quantas tarefas estão em aberto, a soma das horas previstas dessas tarefas e as horas lançadas nos últimos sete dias.</p>
+
+<p><strong>Quem acessa:</strong> usuários com <em>DepartmentWorkload</em>. A troca de setor usa <em>ViewAllDepartmentWork</em>.</p>
+
+<h2>O que significam os termos</h2>
+<div class="help-field"><strong>Horas previstas</strong> Campo da tarefa, somado só das tarefas que ainda não estão concluídas nem canceladas.</div>
+<div class="help-field"><strong>Horas lançadas</strong> Apontamentos feitos na edição da tarefa, nos últimos sete dias, das tarefas daquela pessoa.</div>
+
+<h2>Fluxo principal</h2>
+<ol>
+    <li>Abra <strong>Gestão de Projetos → Carga do setor</strong>.</li>
+    <li>Leia a barra de horas previstas. A barra mais longa é a maior carga do recorte.</li>
+    <li>Compare com as horas lançadas na semana para ver quem apontou tempo.</li>
+    <li>Abra a tarefa para lançar horas ou ajustar a previsão.</li>
+</ol>
+
+<h2>Campos e parâmetros</h2>
+<div class="help-field"><strong>Em aberto</strong> Quantidade de tarefas da pessoa que não estão concluídas nem canceladas. Inclui tarefa sem responsável na linha Sem responsável.</div>
+<div class="help-field"><strong>Barra</strong> Proporção das horas previstas em relação à pessoa com mais horas no recorte.</div>
+
+<h2>Problemas comuns</h2>
+<dl>
+    <dt>A barra está zerada</dt>
+    <dd>As tarefas em aberto não têm horas previstas. O número de tarefas em aberto continua aparecendo.</dd>
+    <dt>Lancei horas e a coluna da semana não mudou</dt>
+    <dd>O lançamento precisa ter data nos últimos sete dias e a tarefa precisa estar no setor filtrado.</dd>
+</dl>

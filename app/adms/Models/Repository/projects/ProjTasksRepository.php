@@ -8,13 +8,16 @@ use App\adms\Helpers\GenerateLog;
 use App\adms\Helpers\ProjTaskHelper;
 use App\adms\Models\Services\DbConnection;
 use App\adms\Models\Services\LogAlteracaoService;
+use App\adms\Models\Services\ProjTaskAccess;
+use App\adms\Models\Services\ProjWorkFlow;
 use PDO;
 use PDOException;
 
 class ProjTasksRepository extends DbConnection
 {
     private const SELECT = 'SELECT
-            t.id, t.title, t.description, t.department_id, t.assignee_user_id, t.priority, t.status,
+            t.id, t.title, t.description, t.department_id, t.list_id, t.assignee_user_id, t.priority, t.status,
+            t.class_of_service, t.blocked_reason, t.start_date, t.estimated_hours, t.recurrence_every,
             t.due_date, t.project_id, t.proj_project_stage_id, t.depends_on_task_id, t.created_by,
             t.completed_at, t.created_at, t.updated_at,
             d.name AS department_name,
@@ -24,13 +27,15 @@ class ProjTasksRepository extends DbConnection
             ps.name AS stage_name,
             ps.responsible_user_id AS stage_responsible_user_id,
             dep.title AS depends_title,
-            dep.status AS depends_status
+            dep.status AS depends_status,
+            wl.name AS list_name
         FROM proj_tasks t
         INNER JOIN adms_departments d ON d.id = t.department_id
         LEFT JOIN adms_users a ON a.id = t.assignee_user_id
         LEFT JOIN proj_projects p ON p.id = t.project_id
         LEFT JOIN proj_project_stages ps ON ps.id = t.proj_project_stage_id
-        LEFT JOIN proj_tasks dep ON dep.id = t.depends_on_task_id';
+        LEFT JOIN proj_tasks dep ON dep.id = t.depends_on_task_id
+        LEFT JOIN proj_work_lists wl ON wl.id = t.list_id';
 
     public function getById(int $id): array|false
     {
@@ -59,6 +64,30 @@ class ProjTasksRepository extends DbConnection
             LIMIT 300';
         $stmt = $this->getConnection()->prepare($sql);
         $stmt->bindValue(':uid', $userId, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    /**
+     * Tarefas em que a pessoa segue, sem ser a responsável.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listFollowed(int $userId): array
+    {
+        if ($userId <= 0) {
+            return [];
+        }
+        $sql = self::SELECT . ' INNER JOIN proj_task_followers f ON f.task_id = t.id AND f.user_id = :uid
+            WHERE (t.assignee_user_id IS NULL OR t.assignee_user_id <> :assignee)
+            ORDER BY
+                CASE WHEN t.status IN (\'CONCLUIDA\', \'CANCELADA\') THEN 1 ELSE 0 END,
+                t.due_date IS NULL, t.due_date ASC, t.id DESC
+            LIMIT 80';
+        $stmt = $this->getConnection()->prepare($sql);
+        $stmt->bindValue(':uid', $userId, PDO::PARAM_INT);
+        $stmt->bindValue(':assignee', $userId, PDO::PARAM_INT);
         $stmt->execute();
 
         return $stmt->fetchAll(PDO::FETCH_ASSOC) ?: [];
@@ -180,12 +209,18 @@ class ProjTasksRepository extends DbConnection
     public function create(array $data): int|false
     {
         try {
-            $status = ProjTaskHelper::normalizeStatus((string) ($data['status'] ?? 'A_FAZER'));
+            $departmentId = (int) ($data['department_id'] ?? 0);
+            $status = ProjTaskHelper::normalizeStatus(
+                (string) ($data['status'] ?? 'A_FAZER'),
+                (new ProjWorkCatalogRepository())->statusCodes($departmentId)
+            );
             $sql = 'INSERT INTO proj_tasks (
-                        title, description, department_id, assignee_user_id, priority, status, due_date,
+                        title, description, department_id, list_id, assignee_user_id, priority, status,
+                        class_of_service, blocked_reason, start_date, estimated_hours, recurrence_every, due_date,
                         project_id, proj_project_stage_id, depends_on_task_id, created_by, completed_at, created_at
                     ) VALUES (
-                        :title, :description, :department_id, :assignee_user_id, :priority, :status, :due_date,
+                        :title, :description, :department_id, :list_id, :assignee_user_id, :priority, :status,
+                        :class_of_service, :blocked_reason, :start_date, :estimated_hours, :recurrence_every, :due_date,
                         :project_id, :stage_id, :depends_on_task_id, :created_by, :completed_at, :created_at
                     )';
             $stmt = $this->getConnection()->prepare($sql);
@@ -195,6 +230,7 @@ class ProjTasksRepository extends DbConnection
             $newId = (int) $this->getConnection()->lastInsertId();
             if ($newId > 0) {
                 $this->logRow($newId, 'INSERT', null);
+                (new ProjWorkCatalogRepository())->logStatus($newId, null, $status, ProjTaskAccess::userId());
                 $projectId = (int) ($data['project_id'] ?? 0);
                 if ($projectId > 0) {
                     (new ProjProjectsRepository())->refreshProgress($projectId);
@@ -219,14 +255,24 @@ class ProjTasksRepository extends DbConnection
             return false;
         }
         try {
-            $status = ProjTaskHelper::normalizeStatus((string) ($data['status'] ?? $old['status']));
+            $departmentId = (int) ($data['department_id'] ?? $old['department_id'] ?? 0);
+            $status = ProjTaskHelper::normalizeStatus(
+                (string) ($data['status'] ?? $old['status']),
+                (new ProjWorkCatalogRepository())->statusCodes($departmentId)
+            );
             $sql = 'UPDATE proj_tasks SET
                         title = :title,
                         description = :description,
                         department_id = :department_id,
+                        list_id = :list_id,
                         assignee_user_id = :assignee_user_id,
                         priority = :priority,
                         status = :status,
+                        class_of_service = :class_of_service,
+                        blocked_reason = :blocked_reason,
+                        start_date = :start_date,
+                        estimated_hours = :estimated_hours,
+                        recurrence_every = :recurrence_every,
                         due_date = :due_date,
                         project_id = :project_id,
                         proj_project_stage_id = :stage_id,
@@ -251,6 +297,7 @@ class ProjTasksRepository extends DbConnection
                 foreach ($projects as $projectId) {
                     $projectsRepo->refreshProgress($projectId);
                 }
+                ProjWorkFlow::afterStatus($old, $status);
             }
 
             return $ok;
@@ -264,33 +311,88 @@ class ProjTasksRepository extends DbConnection
     /**
      * @return array{ok: bool, error?: string}
      */
-    public function changeStatus(int $id, string $status): array
+    /**
+     * @return array{ok: bool, error?: string, warning?: string}
+     */
+    public function changeStatus(int $id, string $status, string $blockedReason = ''): array
     {
         $task = $this->getById($id);
         if (!$task) {
             return ['ok' => false, 'error' => 'Tarefa não encontrada.'];
         }
-        $status = ProjTaskHelper::normalizeStatus($status);
+        $catalog = new ProjWorkCatalogRepository();
+        $departmentId = (int) $task['department_id'];
+        $status = ProjTaskHelper::normalizeStatus($status, $catalog->statusCodes($departmentId));
+        $statusRow = $catalog->statusRow($departmentId, $status);
+        $category = (string) ($statusRow['category'] ?? ProjTaskHelper::categoryOfDefault($status));
+        if ($category === 'BLOQUEADO' && trim($blockedReason) === '' && trim((string) ($task['blocked_reason'] ?? '')) === '') {
+            return ['ok' => false, 'error' => 'Informe o motivo do bloqueio.'];
+        }
         $block = $this->dependencyBlock($task, $status, (int) ($task['depends_on_task_id'] ?? 0));
         if ($block !== null) {
             return ['ok' => false, 'error' => $block];
         }
-        $completedAt = $status === 'CONCLUIDA'
+        $warning = '';
+        if ($status !== (string) $task['status']) {
+            $wip = $catalog->wipState($departmentId, $status, $id);
+            if ($wip['block']) {
+                return ['ok' => false, 'error' => $wip['message']];
+            }
+            if ($wip['over']) {
+                $warning = $wip['message'];
+            }
+        }
+        $completedAt = $category === 'CONCLUIDO'
             ? ($task['completed_at'] ?: date('Y-m-d H:i:s'))
             : null;
+        $reason = $category === 'BLOQUEADO'
+            ? (trim($blockedReason) !== '' ? trim($blockedReason) : (string) ($task['blocked_reason'] ?? ''))
+            : null;
         $stmt = $this->getConnection()->prepare(
-            'UPDATE proj_tasks SET status = :status, completed_at = :completed_at, updated_at = :updated_at WHERE id = :id'
+            'UPDATE proj_tasks
+                SET status = :status, completed_at = :completed_at, blocked_reason = :blocked_reason, updated_at = :updated_at
+              WHERE id = :id'
         );
         $stmt->bindValue(':status', $status);
         $stmt->bindValue(':completed_at', $completedAt);
+        $stmt->bindValue(':blocked_reason', $reason !== null && $reason !== '' ? $reason : null);
         $stmt->bindValue(':updated_at', date('Y-m-d H:i:s'));
         $stmt->bindValue(':id', $id, PDO::PARAM_INT);
         $ok = $stmt->execute();
-        if ($ok && !empty($task['project_id'])) {
+        if (!$ok) {
+            return ['ok' => false, 'error' => 'Não foi possível atualizar o status.'];
+        }
+        if (!empty($task['project_id'])) {
             (new ProjProjectsRepository())->refreshProgress((int) $task['project_id']);
         }
+        $this->logRow($id, 'UPDATE', $task);
+        ProjWorkFlow::afterStatus($task, $status);
 
-        return $ok ? ['ok' => true] : ['ok' => false, 'error' => 'Não foi possível atualizar o status.'];
+        return $warning !== '' ? ['ok' => true, 'warning' => $warning] : ['ok' => true];
+    }
+
+    public function assign(int $id, int $userId): void
+    {
+        $old = $this->getById($id);
+        $stmt = $this->getConnection()->prepare(
+            'UPDATE proj_tasks SET assignee_user_id = :user_id, updated_at = :updated_at WHERE id = :id'
+        );
+        $stmt->bindValue(':user_id', $userId, PDO::PARAM_INT);
+        $stmt->bindValue(':updated_at', date('Y-m-d H:i:s'));
+        $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+        if ($stmt->execute() && is_array($old)) {
+            $this->logRow($id, 'UPDATE', $old);
+        }
+    }
+
+    public function clearRecurrence(int $id): void
+    {
+        $stmt = $this->getConnection()->prepare(
+            'UPDATE proj_tasks SET recurrence_every = NULL, updated_at = :updated_at WHERE id = :id'
+        );
+        $stmt->bindValue(':updated_at', date('Y-m-d H:i:s'));
+        $stmt->bindValue(':id', $id, PDO::PARAM_INT);
+        $stmt->execute();
     }
 
     public function delete(int $id): bool
@@ -418,11 +520,51 @@ class ProjTasksRepository extends DbConnection
                 return 'Tarefas sem etapa só dependem de outra tarefa do mesmo setor e do mesmo vínculo de projeto.';
             }
         }
-        if (in_array($newStatus, ['EM_ANDAMENTO', 'CONCLUIDA'], true) && ($pred['status'] ?? '') !== 'CONCLUIDA') {
-            return 'A tarefa predecessora ainda não está concluída.';
+        $current = strtoupper((string) ($task['status'] ?? ''));
+        $newStatus = strtoupper($newStatus);
+        if ($current !== '' && $current === $newStatus) {
+            return null;
         }
 
-        return null;
+        $catalog = new ProjWorkCatalogRepository();
+        $predCategory = $this->statusCategory($catalog, (int) ($pred['department_id'] ?? 0), (string) ($pred['status'] ?? ''));
+        if ($predCategory === 'CONCLUIDO') {
+            return null;
+        }
+
+        $departmentId = (int) ($task['department_id'] ?? 0);
+        $newCategory = $this->statusCategory($catalog, $departmentId, $newStatus);
+        if ($newCategory === 'CANCELADO' || $this->isTodoStatus($catalog, $departmentId, $newStatus)) {
+            return null;
+        }
+
+        return 'A tarefa predecessora ainda não está concluída. Ela permanece em A fazer até a anterior ser concluída.';
+    }
+
+    private function statusCategory(ProjWorkCatalogRepository $catalog, int $departmentId, string $code): string
+    {
+        $row = $departmentId > 0 ? $catalog->statusRow($departmentId, $code) : null;
+
+        return (string) ($row['category'] ?? ProjTaskHelper::categoryOfDefault($code));
+    }
+
+    private function isTodoStatus(ProjWorkCatalogRepository $catalog, int $departmentId, string $code): bool
+    {
+        if (strtoupper($code) === 'A_FAZER') {
+            return true;
+        }
+        if ($departmentId <= 0) {
+            return false;
+        }
+        foreach ($catalog->statuses($departmentId) as $row) {
+            if ((string) ($row['category'] ?? '') !== 'ABERTO') {
+                continue;
+            }
+
+            return strtoupper($code) === strtoupper((string) $row['code']);
+        }
+
+        return false;
     }
 
     /**
@@ -549,8 +691,16 @@ class ProjTasksRepository extends DbConnection
             $params[':department_id'] = (int) $filters['department_id'];
         }
         if (!empty($filters['status'])) {
-            $where[] = 't.status = :status';
-            $params[':status'] = ProjTaskHelper::normalizeStatus((string) $filters['status']);
+            $code = strtoupper(trim((string) $filters['status']));
+            $code = preg_replace('/[^A-Z0-9_]/', '', $code) ?? '';
+            if ($code !== '') {
+                $where[] = 't.status = :status';
+                $params[':status'] = $code;
+            }
+        }
+        if (!empty($filters['list_id'])) {
+            $where[] = 't.list_id = :list_id';
+            $params[':list_id'] = (int) $filters['list_id'];
         }
         if (!empty($filters['assignee_user_id'])) {
             $where[] = 't.assignee_user_id = :assignee_user_id';
@@ -589,16 +739,35 @@ class ProjTasksRepository extends DbConnection
         $stageId = (int) ($data['proj_project_stage_id'] ?? 0);
         $depends = (int) ($data['depends_on_task_id'] ?? 0);
         $createdBy = (int) ($data['created_by'] ?? 0);
+        $listId = (int) ($data['list_id'] ?? 0);
         $due = trim((string) ($data['due_date'] ?? ''));
-        $completedAt = $status === 'CONCLUIDA' ? date('Y-m-d H:i:s') : null;
+        $start = trim((string) ($data['start_date'] ?? ''));
+        $hours = $data['estimated_hours'] ?? null;
+        $hours = is_numeric($hours) && (float) $hours > 0 ? (float) $hours : null;
+        $recurrence = ProjTaskHelper::normalizeRecurrence((string) ($data['recurrence_every'] ?? ''));
+        $departmentId = (int) ($data['department_id'] ?? 0);
+        $statusRow = (new ProjWorkCatalogRepository())->statusRow($departmentId, $status);
+        $category = (string) ($statusRow['category'] ?? ProjTaskHelper::categoryOfDefault($status));
+        if (array_key_exists('completed_at', $data) && $data['completed_at'] !== null && $data['completed_at'] !== '') {
+            $completedAt = (string) $data['completed_at'];
+        } else {
+            $completedAt = $category === 'CONCLUIDO' ? date('Y-m-d H:i:s') : null;
+        }
+        $reason = trim((string) ($data['blocked_reason'] ?? ''));
 
         $stmt->bindValue(':title', trim((string) ($data['title'] ?? '')));
         $description = trim((string) ($data['description'] ?? ''));
         $stmt->bindValue(':description', $description !== '' ? $description : null);
-        $stmt->bindValue(':department_id', (int) ($data['department_id'] ?? 0), PDO::PARAM_INT);
+        $stmt->bindValue(':department_id', $departmentId, PDO::PARAM_INT);
+        $stmt->bindValue(':list_id', $listId > 0 ? $listId : null, $listId > 0 ? PDO::PARAM_INT : PDO::PARAM_NULL);
         $stmt->bindValue(':assignee_user_id', $assignee > 0 ? $assignee : null, $assignee > 0 ? PDO::PARAM_INT : PDO::PARAM_NULL);
         $stmt->bindValue(':priority', ProjTaskHelper::normalizePriority((string) ($data['priority'] ?? 'MEDIA')));
         $stmt->bindValue(':status', $status);
+        $stmt->bindValue(':class_of_service', ProjTaskHelper::normalizeClass((string) ($data['class_of_service'] ?? 'PADRAO')));
+        $stmt->bindValue(':blocked_reason', $category === 'BLOQUEADO' && $reason !== '' ? $reason : null);
+        $stmt->bindValue(':start_date', preg_match('/^\d{4}-\d{2}-\d{2}$/', $start) ? $start : null);
+        $stmt->bindValue(':estimated_hours', $hours);
+        $stmt->bindValue(':recurrence_every', $recurrence !== '' ? $recurrence : null);
         $stmt->bindValue(':due_date', $due !== '' ? $due : null);
         $stmt->bindValue(':project_id', $projectId > 0 ? $projectId : null, $projectId > 0 ? PDO::PARAM_INT : PDO::PARAM_NULL);
         $stmt->bindValue(':stage_id', $stageId > 0 ? $stageId : null, $stageId > 0 ? PDO::PARAM_INT : PDO::PARAM_NULL);

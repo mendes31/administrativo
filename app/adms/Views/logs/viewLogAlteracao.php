@@ -149,20 +149,20 @@ if ($tipoOperacao === 'INSERT') {
                                 <?php foreach ($this->data['detalhes'] as $index => $det): ?>
                                     <tr class="change-row">
                                         <td class="fw-semibold text-primary text-start" style="padding-left: 15px;">
-                                            <?php $campoLog = (string) ($det['campo'] ?? ''); ?>
-                                            <i class="fas fa-tag me-2"></i><?= htmlspecialchars(\App\adms\Models\Services\LogCampoRotulo::rotulo($campoLog)) ?>
+                                            <?php $campoLog = (string) ($det['campo'] ?? ''); $tabelaLog = (string) ($this->data['log']['tabela'] ?? ''); ?>
+                                            <i class="fas fa-tag me-2"></i><?= htmlspecialchars(\App\adms\Models\Services\LogCampoRotulo::rotulo($campoLog, $tabelaLog)) ?>
                                             <div class="small text-muted fw-normal"><?= htmlspecialchars($campoLog) ?></div>
                                         </td>
                                         <td class="log-value-cell text-start">
                                             <?php if (($det['valor_anterior'] ?? '') !== '' && ($det['valor_anterior'] ?? null) !== null): ?>
-                                                <pre class="log-pre log-pre-old"><?= htmlspecialchars(\App\adms\Models\Services\LogValorReferencia::apresentar($campoLog, $det['valor_anterior'])) ?></pre>
+                                                <pre class="log-pre log-pre-old"><?= htmlspecialchars(\App\adms\Models\Services\LogValorReferencia::apresentar($campoLog, $det['valor_anterior'], $tabelaLog)) ?></pre>
                                             <?php else: ?>
                                                 <span class="text-muted fst-italic">-</span>
                                             <?php endif; ?>
                                         </td>
                                         <td class="log-value-cell text-start">
                                             <?php if (($det['valor_novo'] ?? '') !== '' && ($det['valor_novo'] ?? null) !== null): ?>
-                                                <pre class="log-pre log-pre-new"><?= htmlspecialchars(\App\adms\Models\Services\LogValorReferencia::apresentar($campoLog, $det['valor_novo'])) ?></pre>
+                                                <pre class="log-pre log-pre-new"><?= htmlspecialchars(\App\adms\Models\Services\LogValorReferencia::apresentar($campoLog, $det['valor_novo'], $tabelaLog)) ?></pre>
                                             <?php else: ?>
                                                 <span class="text-muted fst-italic">-</span>
                                             <?php endif; ?>
@@ -189,8 +189,8 @@ if ($tipoOperacao === 'INSERT') {
                             <div class="card-header bg-light border-bottom">
                                 <div class="d-flex align-items-center">
                                     <i class="fas fa-tag text-primary me-2"></i>
-                                    <?php $campoLog = (string) ($det['campo'] ?? ''); ?>
-                                    <span class="fw-semibold text-primary"><?= htmlspecialchars(\App\adms\Models\Services\LogCampoRotulo::rotulo($campoLog)) ?></span>
+                                    <?php $campoLog = (string) ($det['campo'] ?? ''); $tabelaLog = (string) ($this->data['log']['tabela'] ?? ''); ?>
+                                    <span class="fw-semibold text-primary"><?= htmlspecialchars(\App\adms\Models\Services\LogCampoRotulo::rotulo($campoLog, $tabelaLog)) ?></span>
                                     <span class="small text-muted ms-1"><?= htmlspecialchars($campoLog) ?></span>
                                 </div>
                             </div>
@@ -203,7 +203,7 @@ if ($tipoOperacao === 'INSERT') {
                                         </div>
                                         <div class="ms-4">
                                             <?php if (($det['valor_anterior'] ?? '') !== '' && ($det['valor_anterior'] ?? null) !== null): ?>
-                                                <span class="badge bg-secondary text-white fs-6"><?= htmlspecialchars(\App\adms\Models\Services\LogValorReferencia::apresentar($campoLog, $det['valor_anterior'])) ?></span>
+                                                <span class="badge bg-secondary text-white fs-6"><?= htmlspecialchars(\App\adms\Models\Services\LogValorReferencia::apresentar($campoLog, $det['valor_anterior'], $tabelaLog)) ?></span>
                                             <?php else: ?>
                                                 <span class="text-muted fst-italic">-</span>
                                             <?php endif; ?>
@@ -216,7 +216,7 @@ if ($tipoOperacao === 'INSERT') {
                                         </div>
                                         <div class="ms-4">
                                             <?php if (($det['valor_novo'] ?? '') !== '' && ($det['valor_novo'] ?? null) !== null): ?>
-                                                <span class="badge bg-success text-white fs-6"><?= htmlspecialchars(\App\adms\Models\Services\LogValorReferencia::apresentar($campoLog, $det['valor_novo'])) ?></span>
+                                                <span class="badge bg-success text-white fs-6"><?= htmlspecialchars(\App\adms\Models\Services\LogValorReferencia::apresentar($campoLog, $det['valor_novo'], $tabelaLog)) ?></span>
                                             <?php else: ?>
                                                 <span class="text-muted fst-italic">-</span>
                                             <?php endif; ?>

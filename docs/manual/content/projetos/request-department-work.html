@@ -1,0 +1,30 @@
+<h1>Solicitar ao setor</h1>
+
+<h2>Função no sistema</h2>
+<p>Abre um pedido para outro departamento sem escolher quem vai executar. A solicitação entra na lista Solicitações daquele setor, no status A fazer.</p>
+
+<p><strong>Quem acessa:</strong> usuários com <em>RequestDepartmentWork</em>.</p>
+
+<h2>O que significam os termos</h2>
+<div class="help-field"><strong>Solicitação</strong> Tarefa sem responsável obrigatório. O setor enxerga o pedido porque ele pertence ao departamento escolhido.</div>
+
+<h2>Fluxo principal</h2>
+<ol>
+    <li>Abra <strong>Gestão de Projetos → Solicitar ao setor</strong>.</li>
+    <li>Descreva o que precisa, escolha o setor, a prioridade e, se quiser, o prazo.</li>
+    <li>Envie. O pedido aparece no quadro daquele setor, na lista Solicitações.</li>
+    <li>Alguém do setor define o responsável na edição da tarefa.</li>
+</ol>
+
+<h2>Campos e parâmetros</h2>
+<div class="help-field"><strong>O que você precisa</strong> Vira o título da tarefa.</div>
+<div class="help-field"><strong>Setor</strong> Departamento que vai atender. A lista Solicitações é criada nesse departamento se ainda não existir.</div>
+<div class="help-field"><strong>Prazo desejado</strong> Opcional. Não escolhe o responsável.</div>
+
+<h2>Problemas comuns</h2>
+<dl>
+    <dt>Não encontro o pedido em Minhas atividades</dt>
+    <dd>Sem responsável, o pedido fica no quadro do setor, não no nome de quem pediu. Quem pediu é o autor e consegue abrir a tarefa se tiver permissão de edição e o vínculo de autor.</dd>
+    <dt>O setor não vê a solicitação</dt>
+    <dd>Confira se o departamento escolhido é o de quem está olhando o quadro. A troca de setor exige <em>ViewAllDepartmentWork</em>.</dd>
+</dl>

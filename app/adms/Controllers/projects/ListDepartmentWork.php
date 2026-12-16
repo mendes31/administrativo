@@ -8,6 +8,7 @@ use App\adms\Models\Repository\DepartmentsRepository;
 use App\adms\Models\Repository\UsersRepository;
 use App\adms\Models\Repository\projects\ProjProjectsRepository;
 use App\adms\Models\Repository\projects\ProjTasksRepository;
+use App\adms\Models\Repository\projects\ProjWorkCatalogRepository;
 use App\adms\Models\Services\ProjTaskAccess;
 use App\adms\Views\Services\LoadViewService;
 
@@ -27,6 +28,7 @@ class ListDepartmentWork
             'due_from' => $_GET['due_from'] ?? '',
             'due_to' => $_GET['due_to'] ?? '',
             'overdue' => $_GET['overdue'] ?? '',
+            'list_id' => $_GET['list_id'] ?? '',
         ];
 
         $repoFilters = $filters;
@@ -53,6 +55,9 @@ class ListDepartmentWork
         $this->data['listUsers'] = (new UsersRepository())->getAllUsersForSelect();
         $this->data['listDepartments'] = (new DepartmentsRepository())->getAllDepartmentsSelect();
         $this->data['listProjects'] = (new ProjProjectsRepository())->getAllForSelect();
+        $catalog = new ProjWorkCatalogRepository();
+        $this->data['workStatuses'] = $catalog->boardStatuses($departmentId, $tasks);
+        $this->data['workLists'] = ($departmentId !== null && $departmentId > 0) ? $catalog->lists($departmentId) : [];
 
         $pageElements = [
             'title_head' => 'Trabalho do setor',

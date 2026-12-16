@@ -171,7 +171,7 @@ class ProjProjectsRepository extends DbConnection
             $stmt->bindValue(':end_date', $data['end_date'] ?? null);
             $stmt->bindValue(':open_activities', (int)($data['open_activities'] ?? 0), PDO::PARAM_INT);
             $stmt->bindValue(':percent_complete', (float)($data['percent_complete'] ?? 0));
-            $stmt->bindValue(':pn_id', $data['pn_id'] ?? null, PDO::PARAM_INT);
+            $this->bindNullableInt($stmt, ':pn_id', $data['pn_id'] ?? null);
             $stmt->bindValue(':pn_code', $data['pn_code'] ?? null);
             $stmt->bindValue(':pn_name', $data['pn_name'] ?? null);
             $stmt->bindValue(':contact_user_id', $data['contact_user_id'] ?? null, PDO::PARAM_INT);
@@ -236,7 +236,7 @@ class ProjProjectsRepository extends DbConnection
             $stmt->bindValue(':end_date', $data['end_date'] ?? null);
             $stmt->bindValue(':open_activities', (int)($data['open_activities'] ?? 0), PDO::PARAM_INT);
             $stmt->bindValue(':percent_complete', (float)($data['percent_complete'] ?? 0));
-            $stmt->bindValue(':pn_id', $data['pn_id'] ?? null, PDO::PARAM_INT);
+            $this->bindNullableInt($stmt, ':pn_id', $data['pn_id'] ?? null);
             $stmt->bindValue(':pn_code', $data['pn_code'] ?? null);
             $stmt->bindValue(':pn_name', $data['pn_name'] ?? null);
             $stmt->bindValue(':contact_user_id', $data['contact_user_id'] ?? null, PDO::PARAM_INT);
@@ -323,9 +323,24 @@ class ProjProjectsRepository extends DbConnection
         $stmt = $conn->prepare(
             "SELECT
                 COUNT(*) AS total,
-                SUM(CASE WHEN status <> 'CANCELADA' THEN 1 ELSE 0 END) AS countable,
-                SUM(CASE WHEN status = 'CONCLUIDA' THEN 1 ELSE 0 END) AS done,
-                SUM(CASE WHEN status NOT IN ('CONCLUIDA','CANCELADA') THEN 1 ELSE 0 END) AS open_count
+                SUM(CASE WHEN status <> 'CANCELADA' AND NOT EXISTS (
+                    SELECT 1 FROM proj_work_statuses s
+                    WHERE s.department_id = proj_tasks.department_id
+                      AND s.code = proj_tasks.status
+                      AND s.category = 'CANCELADO'
+                ) THEN 1 ELSE 0 END) AS countable,
+                SUM(CASE WHEN status = 'CONCLUIDA' OR EXISTS (
+                    SELECT 1 FROM proj_work_statuses s
+                    WHERE s.department_id = proj_tasks.department_id
+                      AND s.code = proj_tasks.status
+                      AND s.category = 'CONCLUIDO'
+                ) THEN 1 ELSE 0 END) AS done,
+                SUM(CASE WHEN status NOT IN ('CONCLUIDA','CANCELADA') AND NOT EXISTS (
+                    SELECT 1 FROM proj_work_statuses s
+                    WHERE s.department_id = proj_tasks.department_id
+                      AND s.code = proj_tasks.status
+                      AND s.category IN ('CONCLUIDO','CANCELADO')
+                ) THEN 1 ELSE 0 END) AS open_count
              FROM proj_tasks
              WHERE project_id = :id"
         );
@@ -376,6 +391,15 @@ class ProjProjectsRepository extends DbConnection
         $stmt->bindValue(':updated_at', date('Y-m-d H:i:s'));
         $stmt->bindValue(':id', $projectId, PDO::PARAM_INT);
         $stmt->execute();
+    }
+
+    private function bindNullableInt(\PDOStatement $stmt, string $name, mixed $value): void
+    {
+        if ($value === null || $value === '' || (int) $value <= 0) {
+            $stmt->bindValue($name, null, PDO::PARAM_NULL);
+            return;
+        }
+        $stmt->bindValue($name, (int) $value, PDO::PARAM_INT);
     }
 }
 

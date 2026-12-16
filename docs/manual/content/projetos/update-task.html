@@ -1,29 +1,30 @@
 <h1>Editar tarefa</h1>
 
 <h2>Função no sistema</h2>
-<p>Altera a tarefa, o checklist, a dependência de outra tarefa da mesma etapa e os comentários. Menções geram aviso interno.</p>
+<p>Altera a tarefa, o checklist, seguidores, campos do setor, horas lançadas, a dependência opcional de outra tarefa e os comentários. O seguidor é incluído pela busca: só aparecem pessoas ativas com acesso ao módulo de projetos. Quem recebe a tarefa ganha aviso interno e e-mail. Quando outra pessoa muda o status, o responsável e quem segue recebem o nome da tarefa e a troca, no formato status anterior → status novo. Menções geram aviso interno. Quem segue a tarefa também pode abri-la. Quem tem <em>ListLogAlteracoes</em> vê <strong>Log de modificações</strong> ao lado do título. Os campos usam o mesmo nome da tela (responsável, setor, status, prioridade, prazo) e os valores saem como na tarefa: Em andamento, Alta, Padrão.</p>
 
-<p><strong>Quem acessa:</strong> quem tem <em>UpdateTask</em> e pode ver a tarefa: mesmo setor, responsável, autor, dono do projeto, titular da etapa, ou a permissão <em>ViewAllDepartmentWork</em>.</p>
+<p><strong>Quem acessa:</strong> quem tem <em>UpdateTask</em> e pode ver a tarefa: mesmo setor, responsável, autor, seguidor, dono do projeto, titular da etapa, ou a permissão <em>ViewAllDepartmentWork</em>.</p>
 
 <h2>Fluxo principal</h2>
 <ol>
-    <li>Abra a tarefa pela lista, pelo quadro ou pela ficha do projeto.</li>
-    <li>Ajuste título, responsável, prazo, status e vínculo com projeto ou etapa.</li>
+    <li>Abra a tarefa pela lista, pelo quadro ou pela ficha do projeto. <strong>Log de modificações</strong> mostra o histórico deste registro para quem tem <em>ListLogAlteracoes</em>.</li>
+    <li>No quadro azul à direita ficam os campos do dia a dia: responsável, setor, status, prioridade e prazo. O título fica em destaque à esquerda.</li>
+    <li>Projeto, planejamento e seguidores ficam em linhas separadas. Cada uma abre sozinha quando já tem valor. O motivo do bloqueio aparece no quadro azul só quando o status é bloqueado.</li>
     <li>No checklist, marque o que já foi feito ou inclua um item e salve.</li>
-    <li>Se a tarefa depende de outra da mesma etapa, escolha em <strong>Depende de</strong>. Ela só vai para Em andamento ou Concluída depois que a predecessora estiver concluída.</li>
-    <li>Comente e, se precisar, mencione alguém com @Nome ou pelo campo Mencionar.</li>
+    <li>Em <strong>Depende de</strong>, deixe <strong>Nenhuma</strong> ou escolha outra tarefa da mesma etapa. Enquanto a anterior não estiver concluída, esta permanece em A fazer. Cancelar continua livre. O aviso de prazo sai no primeiro acesso ao sistema do dia anterior, do dia do vencimento e, se ninguém entrou nesses dias, no acesso seguinte.</li>
+    <li>Comente e, se precisar avisar alguém, digite @ e escolha o nome. A lista só traz pessoas ativas com acesso ao módulo.</li>
 </ol>
 
 <h2>Campos e parâmetros</h2>
-<div class="help-field"><strong>Depende de</strong> Outra tarefa da mesma etapa. Sem etapa, só outra tarefa do mesmo setor e do mesmo vínculo de projeto.</div>
+<div class="help-field"><strong>Depende de</strong> Opcional. Outra tarefa da mesma etapa. Sem etapa, só outra tarefa do mesmo setor e do mesmo vínculo de projeto. A tarefa seguinte fica em A fazer até a anterior estar concluída.</div>
 <div class="help-field"><strong>Status</strong> A fazer, em andamento, bloqueada, concluída ou cancelada. Concluída e cancelada saem da conta de atividades em aberto do projeto.</div>
 <div class="help-field"><strong>Checklist</strong> Itens da própria tarefa. Não substituem a tarefa.</div>
-<div class="help-field"><strong>Comentário</strong> Fica na tarefa. Se ela tem projeto, o comentário também guarda esse vínculo.</div>
+<div class="help-field"><strong>Comentário</strong> Fica na tarefa. Digite @ e o nome para mencionar. Não há uma segunda lista de pessoas ao lado do texto.</div>
 
 <h2>Problemas comuns</h2>
 <dl>
-    <dt>Não consigo colocar em andamento</dt>
-    <dd>A tarefa predecessora ainda não está concluída. Conclua a anterior ou retire a dependência.</dd>
+    <dt>Não consigo sair de A fazer</dt>
+    <dd>A tarefa predecessora ainda não está concluída. Conclua a anterior, cancele esta ou retire a dependência.</dd>
     <dt>A dependência que eu quero não está na lista</dt>
     <dd>Só entram tarefas da mesma etapa. Salve a etapa correta e abra a tarefa de novo.</dd>
     <dt>Tarefa não encontrada ou fora do seu setor</dt>

@@ -62,8 +62,21 @@
     border-radius: 4px;
 }
 
+.work-board-page {
+    max-width: 100%;
+    min-width: 0;
+}
+
+#monday-board,
+.monday-group {
+    max-width: 100%;
+    min-width: 0;
+}
+
 .monday-table {
     width: 100%;
+    max-width: 100%;
+    table-layout: fixed;
     border-collapse: collapse;
 }
 
@@ -83,6 +96,11 @@
 }
 
 .monday-item-name {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-weight: 500;
     color: #323338;
     text-decoration: none;
@@ -93,10 +111,12 @@
     border: 0;
     color: #fff;
     font-weight: 600;
-    font-size: 0.8rem;
+    font-size: 0.75rem;
     border-radius: 4px;
-    padding: 0.35rem 0.4rem;
-    width: 9.5rem;
+    padding: 0.35rem 0.25rem;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
     text-align: center;
     cursor: pointer;
 }
@@ -130,11 +150,60 @@
     color: #676879;
 }
 
-.monday-add input {
-    border: 0;
+.monday-add-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem;
+    align-items: center;
+    max-width: 100%;
+    padding: 0.15rem 0 0.45rem;
+}
+
+.monday-add-bar input[type="text"] {
     width: 100%;
+    min-width: 0;
+    border: 0;
+    border-bottom: 1px solid #e6e9ef;
     padding: 0.45rem 0.5rem;
     outline: none;
+}
+
+.monday-add-bar button {
+    border: 0;
+    background: #0073ea;
+    color: #fff;
+    border-radius: 4px;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.monday-add form {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: 100%;
+    min-width: 0;
+}
+
+.monday-add input {
+    border: 0;
+    width: 0;
+    min-width: 0;
+    flex: 1 1 auto;
+    padding: 0.45rem 0.5rem;
+    outline: none;
+}
+
+.monday-add button {
+    border: 0;
+    flex: 0 0 auto;
+    background: #0073ea;
+    color: #fff;
+    border-radius: 4px;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.8rem;
+    font-weight: 600;
 }
 
 .monday-add input::placeholder {
@@ -151,5 +220,7 @@
 .monday-filters .form-select,
 .monday-filters .form-control {
     width: auto;
-    min-width: 8rem;
+    min-width: 0;
+    max-width: 100%;
+    flex: 1 1 9rem;
 }

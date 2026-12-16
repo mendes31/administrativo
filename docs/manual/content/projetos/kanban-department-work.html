@@ -1,7 +1,7 @@
 <h1>Quadro do setor</h1>
 
 <h2>Função no sistema</h2>
-<p>Mostra as tarefas do departamento em colunas de status. Arrastar o cartão muda o status, com a mesma regra de dependência da edição da tarefa.</p>
+<p>Mostra as tarefas do departamento em colunas de status. Arrastar o cartão muda o status. Status bloqueado pede o motivo. As raias separam o quadro por pessoa, classe de serviço ou prioridade. O filtro de lista mostra só uma lista.</p>
 
 <p><strong>Quem acessa:</strong> <em>KanbanDepartmentWork</em> para ver. Arrastar exige <em>UpdateTask</em>.</p>
 
@@ -9,7 +9,7 @@
 <ol>
     <li>Abra <strong>Gestão de Projetos → Quadro do setor</strong>.</li>
     <li>Se você vê todos os setores, escolha o departamento no topo.</li>
-    <li>Arraste o cartão para A fazer, Em andamento, Bloqueada, Concluída ou Cancelada.</li>
+    <li>Arraste o cartão para A fazer, Em andamento, Bloqueada, Concluída ou Cancelada. O responsável e quem segue recebem aviso interno e e-mail, exceto quem moveu o cartão.</li>
     <li>Clique no título para abrir a tarefa.</li>
 </ol>
 
@@ -21,7 +21,7 @@
 <h2>Problemas comuns</h2>
 <dl>
     <dt>O cartão volta para a coluna anterior</dt>
-    <dd>A predecessora não está concluída, ou a sua sessão não pode alterar a tarefa. O aviso explica o motivo.</dd>
+    <dd>A predecessora não está concluída, então a tarefa permanece em A fazer, ou a sua sessão não pode alterar a tarefa. O aviso explica o motivo.</dd>
     <dt>Não consigo arrastar</dt>
     <dd>Falta a permissão <em>UpdateTask</em>. A visualização do quadro continua disponível.</dd>
     <dt>O quadro não mostra uma tarefa antiga</dt>

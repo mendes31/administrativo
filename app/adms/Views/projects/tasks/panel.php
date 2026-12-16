@@ -18,11 +18,10 @@ $byStatus = $panel['by_status'] ?? [];
             <li class="breadcrumb-item active">Painel</li>
         </ol>
     </div>
+    <div class="monday-toolbar">
+        <?php include __DIR__ . '/_nav.php'; ?>
+    </div>
     <div class="card mb-4 border-light shadow">
-        <div class="card-header hstack gap-2 flex-wrap">
-            <span>Volume, atraso e carga por pessoa.</span>
-            <?php include __DIR__ . '/_nav.php'; ?>
-        </div>
         <div class="card-body">
             <?php include './app/adms/Views/partials/alerts.php'; ?>
             <?php if (!empty($this->data['missingDepartment'])): ?>
@@ -41,12 +40,16 @@ $byStatus = $panel['by_status'] ?? [];
                 </form>
             <?php endif; ?>
 
+            <p class="mb-3">
+                Tempo médio até concluir, nos últimos 90 dias:
+                <strong><?= $this->data['cycleDays'] === null ? 'sem conclusões neste recorte.' : htmlspecialchars(number_format((float) $this->data['cycleDays'], 1, ',', '.')) . ' dias' ?></strong>
+            </p>
             <div class="row g-2 mb-4">
-                <?php foreach (ProjTaskHelper::STATUSES as $code => $label): ?>
+                <?php foreach ($this->data['workStatuses'] ?? [] as $status): ?>
                     <div class="col-6 col-md">
                         <div class="border rounded p-2 h-100">
-                            <div class="small text-muted"><?= htmlspecialchars($label) ?></div>
-                            <div class="fs-4"><?= (int) ($byStatus[$code] ?? 0) ?></div>
+                            <div class="small text-muted"><?= htmlspecialchars((string) $status['label']) ?></div>
+                            <div class="fs-4"><?= (int) ($byStatus[$status['code']] ?? 0) ?></div>
                         </div>
                     </div>
                 <?php endforeach; ?>
@@ -62,7 +65,7 @@ $byStatus = $panel['by_status'] ?? [];
                             <?php foreach ($panel['overdue'] as $task): ?>
                                 <li class="list-group-item d-flex justify-content-between">
                                     <span>
-                                        <a href="<?= $_ENV['URL_ADM'] ?>update-task/<?= (int) $task['id'] ?>"><?= htmlspecialchars((string) $task['title']) ?></a>
+                                        <a href="<?= $_ENV['URL_ADM'] ?>update-task/<?= (int) $task['id'] ?>?return_to=panel"><?= htmlspecialchars((string) $task['title']) ?></a>
                                         <small class="text-muted d-block"><?= htmlspecialchars((string) ($task['assignee_name'] ?? 'Sem responsável')) ?></small>
                                     </span>
                                     <span class="text-danger"><?= htmlspecialchars((string) $task['due_date']) ?></span>

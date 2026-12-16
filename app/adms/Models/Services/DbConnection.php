@@ -2,6 +2,7 @@
 
 namespace App\adms\Models\Services;
 
+use App\adms\Helpers\FatalErrorPage;
 use App\adms\Helpers\GenerateLog;
 use PDO;
 use PDOException;
@@ -107,7 +108,7 @@ abstract class DbConnection
             // Chamar o método para salvar log
             GenerateLog::generateLog("alert", "Conexão com o Banco de Dados não realizada.", ['error' =>  $err->getMessage()]);
 
-            die("Erro 001: Por favor tente novamente. Caso o problema persista, entre em contato com o adminstrador {$_ENV['EMAIL_ADM']}");
+            FatalErrorPage::saida("Erro 001: Por favor tente novamente. Caso o problema persista, entre em contato com o adminstrador {$_ENV['EMAIL_ADM']}");
         }
     }
 }

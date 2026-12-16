@@ -1,7 +1,7 @@
 <h1>Trabalho do setor</h1>
 
 <h2>Função no sistema</h2>
-<p>Quadro do setor, no formato de um board: as tarefas ficam em grupos coloridos por status, com pessoa, data, prioridade e projeto na mesma linha. Rotina sem projeto e tarefa de projeto aparecem juntas. Quem tem <em>ViewAllDepartmentWork</em> troca o setor ou vê todos.</p>
+<p>Quadro do setor, no formato de um board: as tarefas ficam em grupos coloridos pelos status configurados do departamento, com pessoa, data, prioridade, classe de serviço e projeto na mesma linha. O filtro Lista restringe o quadro. A coluna mostra a contagem e fica vermelha quando atinge o limite de trabalho em andamento. Rotina sem projeto e tarefa de projeto aparecem juntas.</p>
 
 <p><strong>Quem acessa:</strong> usuários com <em>ListDepartmentWork</em>. A visão de todos os setores exige <em>ViewAllDepartmentWork</em>.</p>
 
@@ -14,7 +14,7 @@
     <li>Abra <strong>Gestão de Projetos → Trabalho do setor</strong>. O nome do quadro é o do seu departamento.</li>
     <li>Troque a visão em <strong>Tabela</strong>, <strong>Kanban</strong>, <strong>Painel</strong> ou <strong>Meu trabalho</strong>.</li>
     <li>No grupo, mude o status pelo selo colorido. A tarefa muda de grupo ao recarregar.</li>
-    <li>Use <strong>+ Adicionar tarefa</strong> no fim do grupo para criar um item já naquele status, no seu nome.</li>
+    <li>No fim do grupo, escreva o título e clique em <strong>Adicionar</strong>. O botão fica na mesma linha do campo. A tarefa nasce naquele status e no setor escolhido no filtro. Um grupo vazio não repete o cabeçalho da tabela.</li>
     <li>Clique no nome da tarefa para abrir a ficha (prazo, checklist, dependência e comentários).</li>
 </ol>
 
@@ -24,7 +24,7 @@
 <div class="help-field"><strong>Atraso</strong> Tarefa em aberto cujo prazo já passou.</div>
 <div class="help-field"><strong>Grupo</strong> Reúne as tarefas de um status. A cor é a do selo: cinza a fazer, laranja em andamento, vermelho bloqueada, verde concluída.</div>
 <div class="help-field"><strong>Pessoa</strong> Iniciais de quem é o responsável.</div>
-<div class="help-field"><strong>+ Adicionar tarefa</strong> Cria a tarefa no grupo em que você digitou, atribuída a você. Exige <em>CreateTask</em>.</div>
+<div class="help-field"><strong>Adicionar</strong> Grava a tarefa no grupo em que você digitou, atribuída a você. O texto no campo, sozinho, ainda não é uma tarefa. Exige <em>CreateTask</em>.</div>
 
 <h2>Problemas comuns</h2>
 <dl>

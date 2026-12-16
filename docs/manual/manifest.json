@@ -1459,6 +1459,26 @@
                     "file": "projetos/department-work-panel.html"
                 },
                 {
+                    "id": "configure-department-work",
+                    "title": "Configurar trabalho do setor",
+                    "file": "projetos/configure-department-work.html"
+                },
+                {
+                    "id": "request-department-work",
+                    "title": "Solicitar ao setor",
+                    "file": "projetos/request-department-work.html"
+                },
+                {
+                    "id": "department-workload",
+                    "title": "Carga do setor",
+                    "file": "projetos/department-workload.html"
+                },
+                {
+                    "id": "project-gantt",
+                    "title": "Linha do tempo do projeto",
+                    "file": "projetos/project-gantt.html"
+                },
+                {
                     "id": "sap-projects-dashboard",
                     "title": "Projetos SAP B1 — Dashboard e ficha",
                     "file": "projetos/sap-projects-dashboard.html"

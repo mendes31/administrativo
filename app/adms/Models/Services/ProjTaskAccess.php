@@ -60,6 +60,9 @@ final class ProjTaskAccess
         if ($uid > 0 && (int) ($task['stage_responsible_user_id'] ?? 0) === $uid) {
             return true;
         }
+        if ($uid > 0 && (new \App\adms\Models\Repository\projects\ProjWorkCatalogRepository())->isFollower((int) ($task['id'] ?? 0), $uid)) {
+            return true;
+        }
 
         return false;
     }
@@ -67,6 +70,17 @@ final class ProjTaskAccess
     /**
      * Setor aplicado na consulta. null = todos os setores (só quem tem a permissão).
      */
+    public static function originMenu(string $returnTo): string
+    {
+        return match ($returnTo) {
+            'board' => 'list-department-work',
+            'kanban' => 'kanban-department-work',
+            'panel' => 'department-work-panel',
+            'project' => 'list-projects',
+            default => 'list-my-tasks',
+        };
+    }
+
     public static function departmentFilter(?string $raw): ?int
     {
         if (!self::seesAllDepartments()) {

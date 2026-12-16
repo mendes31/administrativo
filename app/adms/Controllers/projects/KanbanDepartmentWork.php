@@ -7,6 +7,7 @@ use App\adms\Helpers\CSRFHelper;
 use App\adms\Helpers\ProjTaskHelper;
 use App\adms\Models\Repository\DepartmentsRepository;
 use App\adms\Models\Repository\projects\ProjTasksRepository;
+use App\adms\Models\Repository\projects\ProjWorkCatalogRepository;
 use App\adms\Models\Services\ProjTaskAccess;
 use App\adms\Views\Services\LoadViewService;
 
@@ -22,18 +23,40 @@ class KanbanDepartmentWork
             $filters['department_id'] = $departmentId;
         }
 
-        $columns = [];
-        foreach (array_keys(ProjTaskHelper::STATUSES) as $code) {
-            $columns[$code] = [];
+        $lane = (string) ($_GET['lane'] ?? '');
+        if (!in_array($lane, ['assignee', 'class', 'priority'], true)) {
+            $lane = '';
         }
-        if ($departmentId !== 0) {
-            foreach ((new ProjTasksRepository())->listForBoard($filters) as $task) {
-                $status = ProjTaskHelper::normalizeStatus((string) ($task['status'] ?? ''));
-                $columns[$status][] = $task;
-            }
+        if (!empty($_GET['list_id'])) {
+            $filters['list_id'] = (int) $_GET['list_id'];
+        }
+        $tasks = $departmentId === 0 ? [] : (new ProjTasksRepository())->listForBoard($filters);
+        $catalog = new ProjWorkCatalogRepository();
+        $statuses = $catalog->boardStatuses($departmentId, $tasks);
+        $buckets = [];
+        foreach ($tasks as $task) {
+            $key = match ($lane) {
+                'assignee' => (string) ($task['assignee_name'] ?? 'Sem responsável'),
+                'class' => ProjTaskHelper::classOfService((string) ($task['class_of_service'] ?? 'PADRAO')),
+                'priority' => ProjTaskHelper::priority((string) ($task['priority'] ?? '')),
+                default => '',
+            };
+            $code = strtoupper(trim((string) ($task['status'] ?? '')));
+            $buckets[$key][$code][] = $task;
+        }
+        if ($buckets === []) {
+            $buckets[''] = [];
+        }
+        $lanes = [];
+        foreach ($buckets as $label => $columns) {
+            $lanes[] = ['label' => (string) $label, 'columns' => $columns];
         }
 
-        $this->data['columns'] = $columns;
+        $this->data['lanes'] = $lanes;
+        $this->data['statuses'] = $statuses;
+        $this->data['lane'] = $lane;
+        $this->data['workLists'] = ($departmentId !== null && $departmentId > 0) ? $catalog->lists($departmentId) : [];
+        $this->data['list_id'] = (string) ($_GET['list_id'] ?? '');
         $this->data['missingDepartment'] = $departmentId === 0;
         $this->data['seesAllDepartments'] = ProjTaskAccess::seesAllDepartments();
         $this->data['listDepartments'] = (new DepartmentsRepository())->getAllDepartmentsSelect();

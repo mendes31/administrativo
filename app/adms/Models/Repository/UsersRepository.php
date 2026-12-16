@@ -2595,6 +2595,75 @@ class UsersRepository extends DbConnection
     }
 
     /**
+     * Usuários ativos, não desligados, com acesso a alguma página do módulo de projetos.
+     * Super usuário e o nível Super Administrador entram mesmo sem a página marcada.
+     *
+     * @return list<array{id: int, name: string, department_name: string}>
+     */
+    public function listActiveUsersWithProjectAccess(): array
+    {
+        $sql = 'SELECT DISTINCT u.id, u.name, COALESCE(dep.name, \'\') AS department_name
+                FROM adms_users u
+                LEFT JOIN adms_departments dep ON dep.id = u.user_department_id
+                WHERE u.status = \'Ativo\'
+                  AND u.data_desligamento IS NULL
+                  AND (
+                    u.super_usuario = 1
+                    OR EXISTS (
+                        SELECT 1 FROM adms_users_access_levels aual_admin
+                        WHERE aual_admin.adms_user_id = u.id
+                          AND aual_admin.adms_access_level_id = 1
+                    )
+                    OR EXISTS (
+                        SELECT 1
+                        FROM adms_users_access_levels aual
+                        INNER JOIN adms_access_levels_pages alp
+                            ON alp.adms_access_level_id = aual.adms_access_level_id
+                           AND alp.permission = 1
+                        INNER JOIN adms_pages ap
+                            ON ap.id = alp.adms_page_id
+                           AND ap.page_status = 1
+                           AND ap.directory = \'projects\'
+                        WHERE aual.adms_user_id = u.id
+                    )
+                  )
+                ORDER BY u.name ASC';
+        $stmt = $this->getConnection()->query($sql);
+        $rows = $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
+        $out = [];
+        foreach ($rows ?: [] as $row) {
+            $out[] = [
+                'id' => (int) $row['id'],
+                'name' => (string) $row['name'],
+                'department_name' => (string) $row['department_name'],
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param list<int> $ids
+     * @return list<int>
+     */
+    public function filterActiveProjectUserIds(array $ids): array
+    {
+        $allowed = [];
+        foreach ($this->listActiveUsersWithProjectAccess() as $user) {
+            $allowed[$user['id']] = true;
+        }
+        $out = [];
+        foreach ($ids as $id) {
+            $id = (int) $id;
+            if ($id > 0 && isset($allowed[$id]) && !in_array($id, $out, true)) {
+                $out[] = $id;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * Lista para convites em reservas de sala: não bloqueado, não desligado, exclui só utilizadores explicitamente "Inativo".
      * Útil quando o campo status tem valores legados ou vazios e getAllUsersForSelect() devolve vazio.
      *

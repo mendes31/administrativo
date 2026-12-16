@@ -1,8 +1,5 @@
 <?php
 
-use App\adms\Helpers\CSRFHelper;
-use App\adms\Helpers\ProjTaskHelper;
-
 $groups = $this->data['groups'] ?? [];
 $sections = [
     'overdue' => 'Atrasadas',
@@ -12,6 +9,7 @@ $sections = [
 ];
 ?>
 <link rel="stylesheet" href="<?= $_ENV['URL_ADM'] ?>public/adms/css/projects/work-board.css">
+<link rel="stylesheet" href="<?= $_ENV['URL_ADM'] ?>public/adms/css/projects/task-form.css">
 <?php $boardView = 'mine'; ?>
 <div class="container-fluid px-4">
     <div class="mb-1 hstack gap-2">
@@ -23,60 +21,75 @@ $sections = [
         </ol>
     </div>
 
-    <div class="card mb-4 border-light shadow">
-        <div class="card-header hstack gap-2 flex-wrap">
-            <span>Tarefas sob sua responsabilidade, com ou sem projeto.</span>
-            <?php include __DIR__ . '/_nav.php'; ?>
-        </div>
-        <div class="card-body">
-            <?php include './app/adms/Views/partials/alerts.php'; ?>
-            <?php foreach ($sections as $key => $label): ?>
-                <?php $rows = $groups[$key] ?? []; ?>
-                <h3 class="h6 mt-3"><?= htmlspecialchars($label) ?> <span class="text-muted">(<?= count($rows) ?>)</span></h3>
-                <?php if ($rows === []): ?>
-                    <p class="text-muted mb-2">Nenhuma tarefa neste grupo.</p>
-                <?php else: ?>
-                    <div class="table-responsive mb-3">
-                        <table class="table table-sm table-striped align-middle">
-                            <thead>
-                                <tr>
-                                    <th>Tarefa</th>
-                                    <th>Setor</th>
-                                    <th>Projeto</th>
-                                    <th>Prazo</th>
-                                    <th>Prioridade</th>
-                                    <th>Status</th>
-                                    <th></th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($rows as $task): ?>
-                                    <tr>
-                                        <td><?= htmlspecialchars((string) $task['title']) ?></td>
-                                        <td><?= htmlspecialchars((string) ($task['department_name'] ?? '')) ?></td>
-                                        <td><?= htmlspecialchars((string) ($task['project_name'] ?? '—')) ?></td>
-                                        <td><?= htmlspecialchars((string) ($task['due_date'] ?: '—')) ?></td>
-                                        <td><?= htmlspecialchars(ProjTaskHelper::priority((string) $task['priority'])) ?></td>
-                                        <td><span class="badge <?= ProjTaskHelper::statusClass((string) $task['status']) ?>"><?= htmlspecialchars(ProjTaskHelper::status((string) $task['status'])) ?></span></td>
-                                        <td class="text-end text-nowrap">
-                                            <?php if (in_array('UpdateTask', $this->data['buttonPermission'] ?? [], true)): ?>
-                                                <a class="btn btn-warning btn-sm" href="<?= $_ENV['URL_ADM'] ?>update-task/<?= (int) $task['id'] ?>"><i class="fas fa-pen-to-square"></i></a>
-                                            <?php endif; ?>
-                                            <?php if (in_array('DeleteTask', $this->data['buttonPermission'] ?? [], true)): ?>
-                                                <form action="<?= $_ENV['URL_ADM'] ?>delete-task" method="POST" class="d-inline" onsubmit="return confirm('Apagar esta tarefa?');">
-                                                    <input type="hidden" name="csrf_token" value="<?= CSRFHelper::generateCSRFToken('form_delete_task') ?>">
-                                                    <input type="hidden" name="id" value="<?= (int) $task['id'] ?>">
-                                                    <button class="btn btn-danger btn-sm" type="submit"><i class="fa-regular fa-trash-can"></i></button>
-                                                </form>
-                                            <?php endif; ?>
-                                        </td>
-                                    </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                <?php endif; ?>
-            <?php endforeach; ?>
-        </div>
+    <div class="monday-toolbar">
+        <?php include __DIR__ . '/_nav.php'; ?>
     </div>
+    <?php include './app/adms/Views/partials/alerts.php'; ?>
+    <?php
+    $openCount = count($groups['overdue'] ?? []) + count($groups['today'] ?? []) + count($groups['upcoming'] ?? []);
+    $canUpdate = in_array('UpdateTask', $this->data['buttonPermission'] ?? [], true);
+    ?>
+    <?php if ($openCount === 0 && ($groups['done'] ?? []) === []): ?>
+        <p class="text-muted">Nenhuma atividade no seu nome.</p>
+    <?php endif; ?>
+    <?php foreach ($sections as $key => $label): ?>
+        <?php
+        $rows = $groups[$key] ?? [];
+        if ($rows === []) {
+            continue;
+        }
+        $late = $key === 'overdue';
+        ob_start();
+        ?>
+        <div class="table-responsive mb-2">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th style="width: 8rem;">Origem</th>
+                        <th>Atividade</th>
+                        <th style="width: 14%;">Contexto</th>
+                        <th style="width: 8rem;">Prazo</th>
+                        <th style="width: 7rem;">Prioridade</th>
+                        <th style="width: 8rem;">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($rows as $item): ?>
+                        <?php
+                        $href = '';
+                        if (!empty($item['task_id']) && $canUpdate) {
+                            $href = $_ENV['URL_ADM'] . 'update-task/' . (int) $item['task_id'] . '?return_to=mine';
+                        } elseif (!empty($item['href'])) {
+                            $href = $_ENV['URL_ADM'] . ltrim((string) $item['href'], '/');
+                        }
+                        ?>
+                        <tr>
+                            <td><span class="badge text-bg-light border"><?= htmlspecialchars((string) ($item['source_label'] ?? '')) ?></span></td>
+                            <td>
+                                <?php if ($href !== ''): ?>
+                                    <a href="<?= htmlspecialchars($href) ?>"><?= htmlspecialchars((string) ($item['title'] ?? '')) ?></a>
+                                <?php else: ?>
+                                    <?= htmlspecialchars((string) ($item['title'] ?? '')) ?>
+                                <?php endif; ?>
+                            </td>
+                            <td><?= htmlspecialchars((string) (($item['context'] ?? '') !== '' ? $item['context'] : '—')) ?></td>
+                            <td class="<?= $late ? 'text-danger fw-semibold' : '' ?>"><?= htmlspecialchars((string) (($item['due_date'] ?? '') !== '' ? $item['due_date'] : '—')) ?></td>
+                            <td><?= htmlspecialchars((string) (($item['priority_label'] ?? '') !== '' ? $item['priority_label'] : '—')) ?></td>
+                            <td><?= htmlspecialchars((string) (($item['status_label'] ?? '') !== '' ? $item['status_label'] : '—')) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php $table = ob_get_clean(); ?>
+        <?php if ($key === 'done'): ?>
+            <details class="task-fold">
+                <summary><?= htmlspecialchars($label) ?> (<?= count($rows) ?>)</summary>
+                <div class="task-fold-body"><?= $table ?></div>
+            </details>
+        <?php else: ?>
+            <h3 class="h6 mt-3<?= $late ? ' text-danger' : '' ?>"><?= htmlspecialchars($label) ?> <span class="text-muted">(<?= count($rows) ?>)</span></h3>
+            <?= $table ?>
+        <?php endif; ?>
+    <?php endforeach; ?>
 </div>

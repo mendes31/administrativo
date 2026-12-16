@@ -77,11 +77,41 @@ class LogCampoRotulo
         'observacoes' => 'Observações',
         'data_agendada' => 'Data agendada',
         'data_limite' => 'Prazo',
+        'title' => 'Título',
+        'description' => 'Descrição',
+        'priority' => 'Prioridade',
+        'due_date' => 'Prazo',
+        'start_date' => 'Início',
+        'blocked_reason' => 'Motivo do bloqueio',
+        'class_of_service' => 'Classe de serviço',
+        'estimated_hours' => 'Horas previstas',
+        'recurrence_every' => 'Repetir ao concluir',
+        'assignee_user_id' => 'Responsável',
+        'created_by' => 'Criado por',
+        'created_at' => 'Criado em',
+        'updated_at' => 'Atualizado em',
+        'completed_at' => 'Concluída em',
+        'project_id' => 'Projeto',
+        'proj_project_stage_id' => 'Etapa',
+        'depends_on_task_id' => 'Depende de',
+        'list_id' => 'Lista',
+        'id' => 'ID',
     ];
 
-    public static function rotulo(string $campo): string
+    /** @var array<string, array<string, string>> */
+    private const POR_TABELA = [
+        'proj_tasks' => [
+            'department_id' => 'Setor',
+        ],
+    ];
+
+    public static function rotulo(string $campo, ?string $tabela = null): string
     {
         $chave = strtolower(trim($campo));
+        $tabela = strtolower(trim((string) $tabela));
+        if ($tabela !== '' && isset(self::POR_TABELA[$tabela][$chave])) {
+            return self::POR_TABELA[$tabela][$chave];
+        }
         if (isset(self::ROTULOS[$chave])) {
             return self::ROTULOS[$chave];
         }

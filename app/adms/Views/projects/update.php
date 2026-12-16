@@ -135,6 +135,8 @@ use App\adms\Helpers\CSRFHelper;
                                 </div>
                             </div>
 
+                            <input type="hidden" name="pn_id" value="<?= htmlspecialchars((string) ($this->data['form']['pn_id'] ?? '')) ?>">
+
                             <div class="col-12 col-md-4">
                                 <label for="pn_code" class="form-label">Código PN</label>
                                 <div class="input-group">
@@ -272,6 +274,7 @@ use App\adms\Helpers\CSRFHelper;
                                         $canEditRow = $isProjectManager || ($currentUserId !== '' && $currentUserId === $responsibleId);
                                     ?>
                                         <tr>
+                                            <input type="hidden" name="project_stage_id[<?= $idx ?>]" value="<?= (int) ($s['id'] ?? 0) ?>">
                                             <td>
                                                 <input type="date" name="stage_start_date[<?= $idx ?>]" class="form-control form-control-sm"
                                                        value="<?= htmlspecialchars((string)($s['start_date'] ?? '')) ?>"
@@ -424,6 +427,7 @@ use App\adms\Helpers\CSRFHelper;
 
                             <?php if ($canCreateTask): ?>
                                 <a class="btn btn-success btn-sm" href="<?= $_ENV['URL_ADM'] ?>create-task?project_id=<?= (int) ($this->data['form']['id'] ?? 0) ?>&return_to=project">Incluir tarefa</a>
+                                <a class="btn btn-outline-primary btn-sm" href="<?= $_ENV['URL_ADM'] ?>project-gantt/<?= (int) ($this->data['form']['id'] ?? 0) ?>">Linha do tempo</a>
                             <?php endif; ?>
                         </div>
                         </fieldset>
@@ -861,25 +865,43 @@ function removeStageRow(btn) {
     reindexStageRows();
 }
 
+function stageFieldIndex(name) {
+    var match = /\[(\d+)\]$/.exec(name || '');
+    return match ? parseInt(match[1], 10) : null;
+}
+
+function renameStageField(row, field, idx) {
+    row.querySelectorAll('[name^="' + field + '["]').forEach(function(el) {
+        el.name = field + '[' + idx + ']';
+    });
+}
+
 function reindexStageRows() {
     var tbody = document.querySelector('#stages-table tbody');
     if (!tbody) return;
-    var rows = tbody.querySelectorAll('tr');
+    var rows = Array.prototype.slice.call(tbody.querySelectorAll('tr'));
     var n = rows.length;
+    var oldToNew = {};
     rows.forEach(function(row, idx) {
-        row.querySelectorAll('input[name="stage_start_date[]"]').forEach(function(el) { el.name = 'stage_start_date[' + idx + ']'; });
-        row.querySelectorAll('input[name="stage_expected_end_date[]"]').forEach(function(el) { el.name = 'stage_expected_end_date[' + idx + ']'; });
-        row.querySelectorAll('input[name="stage_end_date[]"]').forEach(function(el) { el.name = 'stage_end_date[' + idx + ']'; });
-        row.querySelectorAll('select[name="stage_id[]"]').forEach(function(el) { el.name = 'stage_id[' + idx + ']'; });
-        row.querySelectorAll('input[name="stage_name[]"]').forEach(function(el) { el.name = 'stage_name[' + idx + ']'; });
-        row.querySelectorAll('input[name="stage_activity[]"]').forEach(function(el) { el.name = 'stage_activity[' + idx + ']'; });
-        row.querySelectorAll('input[name="stage_description[]"]').forEach(function(el) { el.name = 'stage_description[' + idx + ']'; });
-        row.querySelectorAll('select[name="stage_responsible_user_id[]"]').forEach(function(el) { el.name = 'stage_responsible_user_id[' + idx + ']'; });
-        row.querySelectorAll('select[name="stage_depends_on_index[]"]').forEach(function(el) { el.name = 'stage_depends_on_index[' + idx + ']'; });
-        row.querySelectorAll('select[name="stage_status[]"]').forEach(function(el) { el.name = 'stage_status[' + idx + ']'; });
-        var cb = row.querySelector('.stage-completed-cb');
-        if (cb) { cb.name = 'stage_completed[' + idx + ']'; }
-        // Atualizar options do select Dependência
+        var sample = row.querySelector('[name^="stage_name["]');
+        var oldIdx = sample ? stageFieldIndex(sample.name) : idx;
+        if (oldIdx !== null) oldToNew[oldIdx] = idx;
+    });
+    var fields = [
+        'project_stage_id', 'stage_start_date', 'stage_expected_end_date', 'stage_end_date',
+        'stage_id', 'stage_name', 'stage_activity', 'stage_description',
+        'stage_responsible_user_id', 'stage_original_responsible_user_id',
+        'stage_depends_on_index', 'stage_status', 'stage_completed'
+    ];
+    rows.forEach(function(row, idx) {
+        row.querySelectorAll('[name^="stage_depends_on_index["]').forEach(function(el) {
+            if (el.value === '' || !Object.prototype.hasOwnProperty.call(oldToNew, el.value)) {
+                return;
+            }
+            var mapped = String(oldToNew[el.value]);
+            el.value = mapped === String(idx) ? '' : mapped;
+        });
+        fields.forEach(function(field) { renameStageField(row, field, idx); });
         var depSelect = row.querySelector('.stage-depends-select');
         if (depSelect) {
             var currentVal = depSelect.value;
@@ -934,6 +956,7 @@ function addStageRow() {
 
     var tr = document.createElement('tr');
     tr.innerHTML =
+        '<input type="hidden" name="project_stage_id[' + idx + ']" value="">' +
         '<td><input type="date" name="stage_start_date[' + idx + ']" class="form-control form-control-sm"></td>' +
         '<td><input type="date" name="stage_expected_end_date[' + idx + ']" class="form-control form-control-sm"></td>' +
         '<td><input type="date" name="stage_end_date[' + idx + ']" class="form-control form-control-sm"></td>' +

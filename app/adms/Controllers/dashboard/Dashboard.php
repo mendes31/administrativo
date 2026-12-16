@@ -17,6 +17,7 @@ use App\adms\Models\Services\CandidateRetentionService;
 use App\adms\Models\Services\InformativosStatusUpdaterService;
 use App\adms\Models\Services\PayrollDocumentRemindersService;
 use App\adms\Models\Services\TrainingLntDigestService;
+use App\adms\Models\Services\ProjTaskDueAlerts;
 
 class Dashboard
 {
@@ -227,6 +228,7 @@ class Dashboard
         PayrollDocumentRemindersService::ensureUpdated();
         InformativosStatusUpdaterService::ensureUpdated();
         TrainingLntDigestService::ensureUpdated();
+        ProjTaskDueAlerts::ensureUpdated();
 
         $this->data['user_name'] = $_SESSION['user_name'] ?? 'Usuário';
         $userId = (int)($_SESSION['user_id'] ?? 0);

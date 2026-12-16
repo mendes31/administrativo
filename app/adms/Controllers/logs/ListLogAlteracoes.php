@@ -100,14 +100,14 @@ class ListLogAlteracoes
                 'criado_por' => $criadoPor,
                 'justificativa' => is_array($justificativa) ? (string) ($justificativa['justificativa'] ?? '') : '',
                 'assinatura' => is_array($justificativa) ? (string) ($justificativa['assinatura'] ?? '') : '',
-                'diferencas' => array_map(static function (array $detalhe): array {
+                'diferencas' => array_map(static function (array $detalhe) use ($tabela): array {
                     $campo = (string) ($detalhe['campo'] ?? '');
 
                     return [
                         'campo' => $campo,
-                        'rotulo' => LogCampoRotulo::rotulo($campo),
-                        'anterior' => LogValorReferencia::apresentar($campo, $detalhe['valor_anterior']),
-                        'atual' => LogValorReferencia::apresentar($campo, $detalhe['valor_novo']),
+                        'rotulo' => LogCampoRotulo::rotulo($campo, $tabela),
+                        'anterior' => LogValorReferencia::apresentar($campo, $detalhe['valor_anterior'], $tabela),
+                        'atual' => LogValorReferencia::apresentar($campo, $detalhe['valor_novo'], $tabela),
                     ];
                 }, LogAlteracaoService::filtrarDetalhesExibicao(
                     strtoupper((string) $linha['tipo_operacao']),

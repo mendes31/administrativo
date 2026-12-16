@@ -47,7 +47,7 @@ class MoveTaskStatus
             return;
         }
 
-        $result = $repo->changeStatus($id, $status);
+        $result = $repo->changeStatus($id, $status, (string) ($payload['blocked_reason'] ?? ''));
         if (empty($result['ok'])) {
             http_response_code(422);
             echo json_encode(['success' => false, 'error' => $result['error'] ?? 'Não foi possível mover.']);
@@ -55,6 +55,9 @@ class MoveTaskStatus
             return;
         }
 
-        echo json_encode(['success' => true]);
+        echo json_encode([
+            'success' => true,
+            'warning' => (string) ($result['warning'] ?? ''),
+        ]);
     }
 }

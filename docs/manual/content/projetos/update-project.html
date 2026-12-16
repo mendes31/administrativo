@@ -12,7 +12,7 @@
     <li>Na listagem, localize o registro e clique em <strong>Editar</strong>.</li>
     <li>Altere apenas os campos necessários; observe campos que afetam permissões ou integrações.</li>
     <li>Na aba <strong>Etapas</strong>, revise as fases e use <strong>Incluir tarefa</strong> para o trabalho executável da etapa.</li>
-    <li>Salve as alterações. Atividades em aberto e percentual passam a seguir as tarefas do projeto.</li>
+    <li>Salve as alterações. A etapa que já existia permanece com o mesmo identificador: comentário e tarefa continuam nela. Atividades em aberto e percentual passam a seguir as tarefas do projeto. Código e nome do parceiro já gravados também permanecem.</li>
     <li>Teste com um usuário do perfil impactado (logout/login) se mudou permissões ou status.</li>
 </ol>
 
@@ -20,10 +20,13 @@
 <p class="text-muted small">O que cada campo afeta no sistema.</p>
 <div class="help-field"><strong>Tarefas do projeto</strong> Lista o que está vinculado. O campo Atividade da etapa continua sendo o rótulo da fase, não a tarefa.</div>
 <div class="help-field"><strong>Incluir tarefa</strong> Abre o cadastro já com este projeto. Exige a permissão <em>CreateTask</em>.</div>
+<div class="help-field"><strong>Linha do tempo</strong> Abre o Gantt das etapas e tarefas que têm data. Exige a permissão <em>ProjectGantt</em>.</div>
 <div class="help-field"><strong>Campos editáveis</strong> Somente campos exibidos podem ser alterados; IDs e auditoria são somente leitura.</div>
 
 <h2>Problemas comuns</h2>
 <dl>
+    <dt>Removi uma etapa e a tarefa ficou sem fase</dt>
+    <dd>Excluir a linha da etapa desvincula comentário e tarefa que apontavam para ela. Salvar a etapa sem removê-la mantém o vínculo.</dd>
     <dt>Não vejo o menu desta tela</dt>
     <dd>Permissão <em>UpdateProject</em> ausente no seu nível de acesso. Solicite inclusão no pacote correto.</dd>
     <dt>Erro 004 ao executar ação</dt>

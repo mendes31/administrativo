@@ -11,24 +11,20 @@ $canCreate = in_array('CreateTask', $this->data['buttonPermission'] ?? [], true)
 $currentUserId = (int) ($this->data['currentUserId'] ?? 0);
 $boardView = 'table';
 
-$boardName = 'Meu setor';
-if ($choice === 'all') {
-    $boardName = 'Todos os setores';
-} else {
-    foreach ($this->data['listDepartments'] ?? [] as $dep) {
-        if ((string) $dep['id'] === $choice) {
-            $boardName = (string) $dep['name'];
-            break;
-        }
-    }
+$statuses = $this->data['workStatuses'] ?? [];
+$statusMap = [];
+foreach ($statuses as $status) {
+    $statusMap[(string) $status['code']] = $status;
 }
-
 $grouped = [];
-foreach (array_keys(ProjTaskHelper::STATUSES) as $code) {
-    $grouped[$code] = [];
+foreach ($statuses as $status) {
+    $grouped[(string) $status['code']] = [];
 }
 foreach ($this->data['tasks'] ?? [] as $task) {
-    $code = ProjTaskHelper::normalizeStatus((string) ($task['status'] ?? ''));
+    $code = strtoupper(trim((string) ($task['status'] ?? '')));
+    if (!isset($grouped[$code])) {
+        $grouped[$code] = [];
+    }
     $grouped[$code][] = $task;
 }
 
@@ -47,13 +43,13 @@ $initials = static function (?string $name): string {
 };
 ?>
 <link rel="stylesheet" href="<?= $_ENV['URL_ADM'] ?>public/adms/css/projects/work-board.css">
-<div class="container-fluid px-4">
+<div class="container-fluid px-4 work-board-page">
     <div class="mb-1 hstack gap-2">
-        <h2 class="mt-3"><?= htmlspecialchars($boardName) ?></h2>
+        <h2 class="mt-3">Trabalho do setor</h2>
         <ol class="breadcrumb mb-3 mt-3 ms-auto">
             <li class="breadcrumb-item"><a href="<?= $_ENV['URL_ADM'] ?>dashboard" class="text-decoration-none">Dashboard</a></li>
             <li class="breadcrumb-item">Gestão de Projetos</li>
-            <li class="breadcrumb-item active">Quadro</li>
+            <li class="breadcrumb-item active">Trabalho do setor</li>
         </ol>
     </div>
 
@@ -89,31 +85,52 @@ $initials = static function (?string $name): string {
                 <option value="<?= (int) $project['id'] ?>" <?= (string) ($filters['project_id'] ?? '') === (string) $project['id'] ? 'selected' : '' ?>><?= htmlspecialchars($project['name']) ?></option>
             <?php endforeach; ?>
         </select>
+        <?php if (!empty($this->data['workLists'])): ?>
+            <select name="list_id" class="form-select form-select-sm" onchange="this.form.submit()">
+                <option value="">Lista</option>
+                <?php foreach ($this->data['workLists'] as $list): ?>
+                    <option value="<?= (int) $list['id'] ?>" <?= (string) ($filters['list_id'] ?? '') === (string) $list['id'] ? 'selected' : '' ?>><?= htmlspecialchars((string) $list['name']) ?></option>
+                <?php endforeach; ?>
+            </select>
+        <?php endif; ?>
         <button class="btn btn-sm btn-outline-secondary" type="submit">Filtrar</button>
         <a class="btn btn-sm btn-link" href="<?= $_ENV['URL_ADM'] ?>list-department-work">Limpar</a>
     </form>
+
+    <?php if (array_sum(array_map('count', $grouped)) === 0): ?>
+        <p class="text-muted">Nenhuma tarefa neste setor. O filtro acima define qual departamento está na tela. Escreva o título e clique em Adicionar no status desejado.</p>
+    <?php endif; ?>
 
     <div id="monday-board"
          data-move-url="<?= htmlspecialchars($_ENV['URL_ADM'] . 'move-task-status') ?>"
          data-csrf="<?= htmlspecialchars((string) ($this->data['moveCsrf'] ?? '')) ?>"
          data-can-move="<?= $canEdit ? '1' : '0' ?>">
-        <?php foreach (ProjTaskHelper::STATUSES as $code => $label): ?>
-            <?php $color = ProjTaskHelper::statusColor($code); ?>
-            <section class="monday-group">
+        <?php foreach ($statuses as $statusRow): ?>
+            <?php
+            $code = (string) $statusRow['code'];
+            $label = (string) $statusRow['label'];
+            $color = (string) ($statusRow['color'] ?: ProjTaskHelper::statusColor($code));
+            $category = (string) ($statusRow['category'] ?? 'ABERTO');
+            $count = count($grouped[$code] ?? []);
+            $wipLimit = $statusRow['wip_limit'] !== null && $statusRow['wip_limit'] !== '' ? (int) $statusRow['wip_limit'] : 0;
+            $overWip = $wipLimit > 0 && $count >= $wipLimit;
+            ?>
+            <section class="monday-group<?= $overWip ? ' is-wip-over' : '' ?>">
                 <div class="monday-group-head" style="color: <?= htmlspecialchars($color) ?>">
                     <span class="monday-group-bar" style="background: <?= htmlspecialchars($color) ?>"></span>
                     <?= htmlspecialchars($label) ?>
-                    <span class="text-muted fw-normal small"><?= count($grouped[$code]) ?></span>
+                    <span class="text-muted fw-normal small"><?= $count ?><?= $wipLimit > 0 ? ' / ' . $wipLimit : '' ?></span>
                 </div>
+                <?php if ($count > 0): ?>
                 <table class="monday-table">
                     <thead>
                         <tr>
-                            <th style="width: 34%;">Tarefa</th>
-                            <th style="width: 16%;">Pessoa</th>
+                            <th style="width: 28%;">Tarefa</th>
+                            <th style="width: 12%;">Pessoa</th>
                             <th style="width: 18%;">Status</th>
-                            <th style="width: 12%;">Prioridade</th>
-                            <th style="width: 12%;">Data</th>
-                            <th>Projeto</th>
+                            <th style="width: 14%;">Prioridade</th>
+                            <th style="width: 14%;">Data</th>
+                            <th style="width: 14%;">Projeto</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -125,43 +142,64 @@ $initials = static function (?string $name): string {
                             ?>
                             <tr>
                                 <td>
-                                    <a class="monday-item-name" href="<?= $_ENV['URL_ADM'] ?>update-task/<?= (int) $task['id'] ?>"><?= htmlspecialchars((string) $task['title']) ?></a>
+                                    <a class="monday-item-name" href="<?= $_ENV['URL_ADM'] ?>update-task/<?= (int) $task['id'] ?>?return_to=board"><?= htmlspecialchars((string) $task['title']) ?></a>
                                 </td>
                                 <td>
                                     <span class="monday-person" title="<?= htmlspecialchars((string) ($task['assignee_name'] ?? 'Sem responsável')) ?>"><?= htmlspecialchars($initials($task['assignee_name'] ?? '')) ?></span>
                                 </td>
                                 <td>
+                                    <?php
+                                    $ink = '#fff';
+                                    $hex = ltrim($color, '#');
+                                    if (strlen($hex) === 6) {
+                                        $luma = (0.299 * hexdec(substr($hex, 0, 2)))
+                                            + (0.587 * hexdec(substr($hex, 2, 2)))
+                                            + (0.114 * hexdec(substr($hex, 4, 2)));
+                                        if ($luma > 170) {
+                                            $ink = '#323338';
+                                        }
+                                    }
+                                    ?>
                                     <?php if ($canEdit): ?>
-                                        <select class="monday-status" data-task-id="<?= (int) $task['id'] ?>" data-previous="<?= htmlspecialchars($code) ?>" style="background: <?= htmlspecialchars(ProjTaskHelper::statusColor((string) $task['status'])) ?>">
-                                            <?php foreach (ProjTaskHelper::STATUSES as $statusCode => $statusLabel): ?>
-                                                <option value="<?= $statusCode ?>" <?= $code === $statusCode ? 'selected' : '' ?>><?= htmlspecialchars($statusLabel) ?></option>
+                                        <select class="monday-status" data-task-id="<?= (int) $task['id'] ?>" data-previous="<?= htmlspecialchars($code) ?>" style="background: <?= htmlspecialchars($color) ?>; color: <?= $ink ?>">
+                                            <?php foreach ($statuses as $option): ?>
+                                                <option value="<?= htmlspecialchars((string) $option['code']) ?>" data-category="<?= htmlspecialchars((string) ($option['category'] ?? '')) ?>" data-color="<?= htmlspecialchars((string) ($option['color'] ?? '')) ?>" <?= $code === $option['code'] ? 'selected' : '' ?>><?= htmlspecialchars((string) $option['label']) ?></option>
                                             <?php endforeach; ?>
                                         </select>
                                     <?php else: ?>
                                         <span class="monday-status" style="background: <?= htmlspecialchars($color) ?>"><?= htmlspecialchars($label) ?></span>
                                     <?php endif; ?>
                                 </td>
-                                <td class="monday-priority"><?= htmlspecialchars(ProjTaskHelper::priority((string) $task['priority'])) ?></td>
+                                        <td class="monday-priority">
+                                            <?= htmlspecialchars(ProjTaskHelper::priority((string) $task['priority'])) ?>
+                                            <?php if (($task['class_of_service'] ?? 'PADRAO') !== 'PADRAO' && ($task['class_of_service'] ?? '') !== ''): ?>
+                                                <span class="badge text-bg-light border"><?= htmlspecialchars(ProjTaskHelper::classOfService((string) $task['class_of_service'])) ?></span>
+                                            <?php endif; ?>
+                                        </td>
                                 <td class="monday-date<?= $late ? ' is-late' : '' ?>"><?= htmlspecialchars((string) ($task['due_date'] ?: '')) ?></td>
                                 <td class="small text-muted"><?= htmlspecialchars((string) ($task['project_name'] ?? '')) ?></td>
                             </tr>
                         <?php endforeach; ?>
-                        <?php if ($canCreate && $currentUserId > 0): ?>
-                            <tr class="monday-add">
-                                <td colspan="6">
-                                    <form method="POST" action="<?= $_ENV['URL_ADM'] ?>create-task">
-                                        <input type="hidden" name="csrf_token" value="<?= CSRFHelper::generateCSRFToken('form_create_task') ?>">
-                                        <input type="hidden" name="return_to" value="board">
-                                        <input type="hidden" name="status" value="<?= htmlspecialchars($code) ?>">
-                                        <input type="hidden" name="assignee_user_id" value="<?= $currentUserId ?>">
-                                        <input type="hidden" name="priority" value="MEDIA">
-                                        <input type="text" name="title" placeholder="+ Adicionar tarefa" autocomplete="off">
-                                    </form>
-                                </td>
-                            </tr>
-                        <?php endif; ?>
                     </tbody>
                 </table>
+                <?php endif; ?>
+                <?php if ($canCreate && $currentUserId > 0): ?>
+                    <form class="monday-add-bar" method="POST" action="<?= $_ENV['URL_ADM'] ?>create-task">
+                        <input type="hidden" name="csrf_token" value="<?= CSRFHelper::generateCSRFToken('form_create_task') ?>">
+                        <input type="hidden" name="return_to" value="board">
+                        <input type="hidden" name="status" value="<?= htmlspecialchars($code) ?>">
+                        <?php if (!empty($filters['list_id'])): ?>
+                            <input type="hidden" name="list_id" value="<?= (int) $filters['list_id'] ?>">
+                        <?php endif; ?>
+                        <?php if ($choice !== '' && $choice !== 'all'): ?>
+                            <input type="hidden" name="department_id" value="<?= (int) $choice ?>">
+                        <?php endif; ?>
+                        <input type="hidden" name="assignee_user_id" value="<?= $currentUserId ?>">
+                        <input type="hidden" name="priority" value="MEDIA">
+                        <input type="text" name="title" placeholder="Nova tarefa" autocomplete="off" required>
+                        <button type="submit">Adicionar</button>
+                    </form>
+                <?php endif; ?>
             </section>
         <?php endforeach; ?>
     </div>

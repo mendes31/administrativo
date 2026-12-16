@@ -1528,6 +1528,26 @@
                             "type": "topic",
                             "topic_id": "department-work-panel",
                             "title": "Painel do setor"
+                        },
+                        {
+                            "type": "topic",
+                            "topic_id": "department-workload",
+                            "title": "Carga do setor"
+                        },
+                        {
+                            "type": "topic",
+                            "topic_id": "request-department-work",
+                            "title": "Solicitar ao setor"
+                        },
+                        {
+                            "type": "topic",
+                            "topic_id": "configure-department-work",
+                            "title": "Configurar trabalho do setor"
+                        },
+                        {
+                            "type": "topic",
+                            "topic_id": "project-gantt",
+                            "title": "Linha do tempo do projeto"
                         }
                     ]
                 },
@@ -1581,11 +1601,6 @@
                             "type": "topic",
                             "topic_id": "list-projects",
                             "title": "Listar Projetos"
-                        },
-                        {
-                            "type": "topic",
-                            "topic_id": "sap-projects-dashboard",
-                            "title": "Projetos SAP B1 — Dashboard e ficha"
                         },
                         {
                             "type": "topic",

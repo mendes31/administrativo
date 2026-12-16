@@ -1,0 +1,37 @@
+<h1>Configurar trabalho do setor</h1>
+
+<h2>Função no sistema</h2>
+<p>Define, para um departamento, as listas do quadro, os status, os campos extras da tarefa e as automações simples que disparam quando a tarefa muda de status.</p>
+
+<p><strong>Quem acessa:</strong> usuários com <em>ConfigureDepartmentWork</em>. Quem também tem <em>ViewAllDepartmentWork</em> escolhe o setor. Sem essa permissão, a tela configura o departamento do usuário logado.</p>
+
+<h2>O que significam os termos</h2>
+<div class="help-field"><strong>Lista</strong> Agrupamento do quadro: rotina, projeto ou solicitações. Tarefa sem lista fica em Geral.</div>
+<div class="help-field"><strong>Limite na coluna</strong> Quantas tarefas podem estar naquele status ao mesmo tempo. Sem a opção de impedir, o quadro avisa e deixa passar. Com a opção, a mudança é recusada.</div>
+<div class="help-field"><strong>Categoria do status</strong> Em aberto, bloqueado, concluído ou cancelado. Bloqueado exige motivo. Concluído grava a data de conclusão e pode gerar a próxima ocorrência da tarefa repetida.</div>
+
+<h2>Fluxo principal</h2>
+<ol>
+    <li>Abra <strong>Gestão de Projetos → Configurar trabalho do setor</strong>.</li>
+    <li>Se a lista de setores aparecer, escolha um departamento.</li>
+    <li>Crie listas, status, campos e automações. O status novo nasce do nome informado.</li>
+    <li>Quem segue a tarefa já recebe aviso interno e e-mail quando outra pessoa muda o status. A automação do setor serve para trocar o responsável ao entrar num status.</li>
+    <li>Remover uma lista não apaga as tarefas: elas voltam para Geral. Remover um status não apaga as tarefas que já estavam nele.</li>
+</ol>
+
+<h2>Campos e parâmetros</h2>
+<div class="help-field"><strong>Tipo da lista</strong> Rotina, Projeto ou Solicitações. O formulário Solicitar ao setor usa a lista do tipo Solicitações.</div>
+<div class="help-field"><strong>Cor e categoria</strong> A cor pinta o grupo no quadro. A categoria define bloqueio, conclusão e cancelamento.</div>
+<div class="help-field"><strong>Limite na coluna e impedir</strong> Número máximo no status. Impedir recusa a entrada quando o limite já foi atingido. A categoria aparece ao lado do nome, num selo separado.</div>
+<div class="help-field"><strong>Campo</strong> Texto, número, data ou lista. As opções da lista são separadas por vírgula.</div>
+<div class="help-field"><strong>Automação</strong> Avisar quem segue, ou definir um responsável, quando a tarefa entra no status escolhido.</div>
+
+<h2>Problemas comuns</h2>
+<dl>
+    <dt>A tela pede para escolher um setor</dt>
+    <dd>A visão de todos os departamentos está ativa e nenhum setor foi selecionado. A configuração é sempre de um departamento.</dd>
+    <dt>O status padrão sumiu</dt>
+    <dd>Se todos os status do setor forem removidos, a próxima abertura da tela recria A fazer, Em andamento, Bloqueada, Concluída e Cancelada.</dd>
+    <dt>A automação não trocou o responsável</dt>
+    <dd>A ação Definir responsável precisa de uma pessoa escolhida. O aviso de mudança de status para quem segue sai sozinho, no sino e por e-mail.</dd>
+</dl>

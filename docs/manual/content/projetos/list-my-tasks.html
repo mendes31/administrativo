@@ -1,30 +1,47 @@
 <h1>Minhas atividades</h1>
 
 <h2>Função no sistema</h2>
-<p>Mostra as tarefas em que você é o responsável, tenham ou não um projeto. Serve para a rotina do dia a dia de qualquer setor.</p>
+<p>Reúne, numa só lista, o que está no nome da pessoa logada. Grupo vazio não aparece. Concluídas e canceladas ficam fechadas. A origem Seguindo aparece quando a pessoa acompanha uma tarefa sem ser a responsável. A tela lê as origens que já existem no sistema e mostra só aquelas em que essa pessoa tem registro.</p>
 
-<p><strong>Quem acessa:</strong> usuários com permissão <em>ListMyTasks</em>. Criar, editar e apagar dependem de <em>CreateTask</em>, <em>UpdateTask</em> e <em>DeleteTask</em>.</p>
+<p><strong>Quem acessa:</strong> usuários com permissão <em>ListMyTasks</em>. Criar, editar e apagar tarefas dependem de <em>CreateTask</em>, <em>UpdateTask</em> e <em>DeleteTask</em>. Abrir um item de outro módulo usa a permissão daquele módulo.</p>
+
+<h2>O que significam os termos</h2>
+<div class="help-field"><strong>Origem</strong> O módulo de onde o item veio. A coluna Origem mostra isso em cada linha.</div>
+<div class="help-field"><strong>Seguindo</strong> Tarefa em que você é seguidor e não é o responsável. Se você já é o responsável, ela aparece só como Tarefa.</div>
+<div class="help-field"><strong>PDI</strong> Plano de desenvolvimento individual. Aparecem as ações do plano em que você é o colaborador.</div>
+<div class="help-field"><strong>SST</strong> Segurança e saúde do trabalho: plano de ação de acidente, ação corretiva de equipamento e inspeção em que você é o responsável.</div>
+<div class="help-field"><strong>CRM</strong> Atividade comercial em que você é o responsável.</div>
 
 <h2>Fluxo principal</h2>
 <ol>
     <li>Abra <strong>Gestão de Projetos → Minhas atividades</strong>.</li>
-    <li>Veja os grupos <strong>Atrasadas</strong>, <strong>Hoje</strong>, <strong>Próximas</strong> e <strong>Concluídas e canceladas</strong>.</li>
-    <li>Clique em <strong>Nova tarefa</strong> para registrar um trabalho sem projeto, ou vinculado a um projeto.</li>
-    <li>Abra a tarefa para mudar status, prazo, checklist e comentário.</li>
+    <li>Veja os grupos que têm itens: <strong>Atrasadas</strong>, <strong>Hoje</strong> e <strong>Próximas</strong>. <strong>Concluídas e canceladas</strong> abre numa linha fechada.</li>
+    <li>Clique no nome da atividade para abrir. Tarefa do quadro vai para a edição. Item de outro módulo vai para a tela de origem.</li>
+    <li>Clique em <strong>Nova tarefa</strong> para registrar um trabalho do setor, com ou sem projeto.</li>
 </ol>
 
 <h2>Campos e parâmetros</h2>
-<div class="help-field"><strong>Atrasadas</strong> Tarefas em aberto com prazo anterior a hoje.</div>
+<div class="help-field"><strong>Tarefa</strong> Trabalho do quadro em que você é o responsável.</div>
+<div class="help-field"><strong>Etapa de projeto</strong> Fase em que você é o titular.</div>
+<div class="help-field"><strong>Plano estratégico</strong> Plano em que você é o responsável.</div>
+<div class="help-field"><strong>Plano de ação</strong> Registro 5W2H em que você criou o plano ou o campo Quem coincide com o seu nome. Esse cadastro antigo não tem tela própria, então o nome não é um link.</div>
+<div class="help-field"><strong>Onboarding e offboarding</strong> Itens do checklist dos planos que você abriu.</div>
+<div class="help-field"><strong>Reserva de sala</strong> Solicitação adicional da reserva em que você deve atender.</div>
+<div class="help-field"><strong>Treinamento</strong> Treinamento vinculado ao seu usuário. O nome abre a lista de status.</div>
+<div class="help-field"><strong>Atrasadas</strong> Itens em aberto com prazo anterior a hoje.</div>
 <div class="help-field"><strong>Hoje</strong> Prazo igual à data de hoje.</div>
 <div class="help-field"><strong>Próximas</strong> Prazo futuro ou sem prazo.</div>
-<div class="help-field"><strong>Status</strong> A fazer, em andamento, bloqueada, concluída ou cancelada.</div>
 
 <h2>Problemas comuns</h2>
 <dl>
+    <dt>Um colega vê mais origens do que eu</dt>
+    <dd>A lista é individual. Origem sem registro no seu nome não aparece.</dd>
     <dt>Não vejo uma tarefa que criei para outra pessoa</dt>
-    <dd>Esta tela lista só o que está no seu nome. A tarefa aparece em Minhas atividades de quem foi definido como responsável, e no Trabalho do setor do departamento dela.</dd>
+    <dd>Esta tela lista o responsável. A tarefa aparece em Minhas atividades de quem foi definido como responsável, e no Trabalho do setor do departamento dela.</dd>
+    <dt>O nome da atividade recusa o acesso</dt>
+    <dd>Você enxerga o item porque ele está no seu nome, mas a tela de origem exige a permissão daquele módulo.</dd>
     <dt>Não aparece o menu</dt>
     <dd>Falta a permissão <em>ListMyTasks</em> no seu nível de acesso.</dd>
-    <dt>O botão Apagar não aparece</dt>
-    <dd>A exclusão usa a permissão <em>DeleteTask</em>, separada da listagem.</dd>
+    <dt>Quero apagar uma tarefa</dt>
+    <dd>Abra a tarefa e use <strong>Apagar tarefa</strong> no fim da edição. Isso exige a permissão <em>DeleteTask</em>. Item de outro módulo se trata na tela de origem.</dd>
 </dl>

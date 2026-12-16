@@ -56,13 +56,41 @@ final class FatalErrorPage
         exit;
     }
 
-    private static function barra(string $mensagem): string
+    /**
+     * Encerra a página de erro do roteador com saída visível.
+     * Voltar usa o histórico do navegador. Ir para o início abre o dashboard.
+     */
+    public static function saida(string $mensagem): void
+    {
+        echo self::bloco($mensagem);
+        exit;
+    }
+
+    private static function bloco(string $mensagem): string
+    {
+        $dashboard = htmlspecialchars(self::urlInicio() . 'dashboard', ENT_QUOTES, 'UTF-8');
+        $texto = htmlspecialchars($mensagem, ENT_QUOTES, 'UTF-8');
+
+        return '<div style="font-family:sans-serif;background:#fff;color:#212529;padding:20px 24px;max-width:720px">'
+            . '<p style="margin:0 0 16px;font-size:16px;line-height:1.45;color:#212529">' . $texto . '</p>'
+            . '<a href="javascript:history.back()" style="display:inline-block;background:#F26222;color:#fff;text-decoration:none;padding:8px 16px;border-radius:4px;margin:0 8px 8px 0;font-weight:700">Voltar</a>'
+            . '<a href="' . $dashboard . '" style="display:inline-block;background:#2E9263;color:#fff;text-decoration:none;padding:8px 16px;border-radius:4px;margin:0 8px 8px 0;font-weight:700">Ir para o início</a>'
+            . '</div>';
+    }
+
+    private static function urlInicio(): string
     {
         $inicio = (string) ($_ENV['URL_ADM'] ?? '/');
         if ($inicio !== '' && !str_ends_with($inicio, '/')) {
             $inicio .= '/';
         }
-        $dashboard = htmlspecialchars($inicio . 'dashboard', ENT_QUOTES, 'UTF-8');
+
+        return $inicio;
+    }
+
+    private static function barra(string $mensagem): string
+    {
+        $dashboard = htmlspecialchars(self::urlInicio() . 'dashboard', ENT_QUOTES, 'UTF-8');
         $texto = htmlspecialchars($mensagem, ENT_QUOTES, 'UTF-8');
 
         return '<div style="position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#146c43;color:#fff;padding:16px 20px;font-family:sans-serif;box-shadow:0 -2px 8px rgba(0,0,0,.2)">'
